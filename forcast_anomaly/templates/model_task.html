@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ 'Prédiction Temporelle (Forecasting)' if task == 'forecasting' else 'Détection d\'Anomalies' }} — {{ active_dataset }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>try{var a=localStorage.getItem('mls.accent');if(a)document.documentElement.dataset.accent=a;if(localStorage.getItem('mls.chartsmode')==='dark')document.documentElement.classList.add('charts-dark')}catch(e){}</script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+  <style>
+    .ms-target{margin:0 0 .8rem;padding:.55rem .9rem;border-radius:12px;background:rgb(var(--ac-1) / .08);border:1px solid rgb(var(--ac-1) / .25);font-size:.86rem}
+    .ms-target span{color:var(--text-muted)}
+    .ms-panel{display:none}.ms-panel.active{display:block}
+    .cmp-tab{border-radius:999px;font-size:.82rem;padding:.4rem .95rem;cursor:pointer}
+    .cmp-tab.active{background:rgb(var(--ac-1));color:#fff;border-color:transparent}
+    .ms-desc{margin:.2rem 0 1rem;color:var(--text-secondary);font-size:.86rem;max-width:80ch}
+    .ms-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.75rem;margin:0 0 1rem}
+    .ms-stat{background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:10px;padding:.6rem .8rem}
+    .ms-stat small{color:var(--text-muted);font-size:.72rem}
+    .ms-stat b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ms-h3{margin:1.4rem 0 .5rem;font-size:1.02rem}
+    .ms-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.9rem}
+    .ms-model{display:flex;flex-direction:column;gap:.5rem;padding:.95rem 1.05rem;background:var(--bg-input);border:1.5px solid var(--border-subtle);border-radius:14px;transition:border-color .2s,box-shadow .2s}
+    .ms-model.on{border-color:rgb(var(--ac-1));box-shadow:0 0 0 3px rgb(var(--ac-1) / .15)}
+    .ms-model.na{opacity:.55}
+    .ms-mh{display:flex;align-items:center;gap:.6rem}
+    .ms-mh input{width:17px;height:17px;accent-color:rgb(var(--ac-1))}
+    .ms-mh b{font-size:1rem}.ms-mh code{font-size:.68rem;color:var(--text-muted);margin-left:auto}
+    .ms-model small.d{color:var(--text-muted);font-size:.78rem;line-height:1.4}
+    .ms-pp{display:flex;flex-wrap:wrap;gap:.5rem .9rem;margin-top:.2rem}
+    .ms-pp label{display:flex;align-items:center;gap:.4rem;font-size:.78rem;color:var(--text-secondary)}
+    .ms-pp input,.ms-pp select,.ms-row select{padding:.35rem .5rem;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-main);font:inherit;font-size:.8rem}
+    .ms-pp input{width:5.6rem}
+    .ms-models.tuned .ms-pp{opacity:.4;pointer-events:none}
+    .ms-lib{font-size:.76rem;color:#b45309}
+    .ms-row{display:flex;gap:1.4rem;flex-wrap:wrap;align-items:center;margin-top:1rem;font-size:.84rem;color:var(--text-secondary)}
+    .ms-row label{display:flex;align-items:center;gap:.5rem}
+    .ms-actions{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin-top:1.2rem}
+    .ms-note{color:var(--text-muted);font-size:.82rem;margin-top:.8rem}
+    .ms-warn{margin:.8rem 0 0;padding:.55rem .8rem;font-size:.82rem;color:#b45309;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:10px}
+    .ms-res{margin-top:1.8rem;padding-top:1.2rem;border-top:1px solid var(--border-subtle)}
+    .ms-table{width:100%;border-collapse:collapse;font-size:.84rem;margin:.6rem 0}
+    .ms-table th,.ms-table td{padding:.55rem .7rem;text-align:right;border-bottom:1px solid var(--border-subtle);font-variant-numeric:tabular-nums}
+    .ms-table th:first-child,.ms-table td:first-child{text-align:left}
+    .ms-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--text-muted);font-weight:700}
+    .ms-table tr.best td{background:rgb(16 185 129 / .08)}
+    .ms-badge{display:inline-block;margin-left:.45rem;font-size:.62rem;font-weight:700;padding:.08rem .45rem;border-radius:999px;color:#047857;background:rgb(16 185 129 / .16)}
+    .ms-badge.of{color:#b45309;background:rgba(245,158,11,.16)}
+    .sx-box{display:flex;flex-direction:column;gap:.9rem;background:var(--bg-input);padding:.9rem 1.1rem;border-radius:14px;border:1px solid var(--border-subtle);margin-bottom:1.2rem}
+    .sx-row{display:flex;align-items:center;gap:.5rem .6rem;flex-wrap:wrap;font-size:.85rem}
+    .sx-row>b{min-width:6rem}
+    .sx-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .8rem;font:inherit;font-size:.82rem;font-weight:600;border-radius:999px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-main);cursor:pointer;user-select:none}
+    .sx-chip input{display:none}
+    .sx-chip.on{color:#fff;border-color:transparent;background:linear-gradient(135deg,rgb(var(--ac-1)),rgb(var(--ac-3)))}
+    .sx-chip.na{opacity:.45;cursor:not-allowed}
+    .ms-table th.sx-g{text-align:center;border-bottom:2px solid var(--border-subtle)}
+    .ms-table td.sx-best{font-weight:700;color:#047857;background:rgb(16 185 129 / .12)}
+    .ms-table td.sx-ref{color:var(--text-muted)}
+    .ms-params-cell{font-size:.72rem;color:var(--text-muted);text-align:left!important;margin-top:.15rem}
+    .ms-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1rem;margin-top:1rem}
+    .ms-chart{min-height:340px;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:12px;padding:.4rem}
+    .ms-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}
+    .ms-tab{padding:.3rem .8rem;font:inherit;font-size:.78rem;font-weight:600;color:var(--text-muted);background:transparent;border:1px solid var(--border-subtle);border-radius:999px;cursor:pointer}
+    .ms-tab.on{color:#fff;border-color:transparent;background:linear-gradient(135deg,rgb(var(--ac-1)),rgb(var(--ac-3)))}
+    .cmp-fam{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.9rem;margin:.8rem 0}
+    .cmp-card{padding:1rem 1.1rem;background:var(--bg-input);border:1.5px solid var(--border-subtle);border-radius:14px}
+    .cmp-card.win{border-color:#10b981;box-shadow:0 0 0 3px rgb(16 185 129 / .14)}
+    .cmp-card h3{margin:0 0 .5rem;font-size:1rem;display:flex;align-items:center;gap:.5rem}
+    .cmp-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem;font-size:.84rem}
+    .cmp-card dt{color:var(--text-muted)}.cmp-card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+    .cmp-verdict{margin:.8rem 0;padding:.8rem 1rem;border-radius:12px;background:rgb(16 185 129 / .08);border:1px solid rgb(16 185 129 / .3);font-size:.9rem;line-height:1.55}
+    .cmp-verdict p{margin:.2rem 0}
+    .cmp-dot{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.35rem}
+    .cmp-empty{padding:1.4rem;border:1.5px dashed var(--border-subtle);border-radius:14px;color:var(--text-secondary);font-size:.9rem;line-height:1.6}
+    .cmp-empty button{margin:.4rem .5rem 0 0}
+    .acc-list.cmp-acc{display:grid!important;flex-direction:row!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:1.1rem!important;max-width:none!important;width:100%}
+    .acc-list.cmp-acc>.acc-item{min-width:0;width:auto;grid-column:auto}
+    .acc-list.cmp-acc>.acc-item[data-sub="ranking"],.acc-list.cmp-acc>.acc-item[data-sub="charts"],.acc-list.cmp-acc>.acc-item[data-sub="conclusion"]{grid-column:1/-1!important}
+    @media(max-width:760px){.acc-list.cmp-acc{grid-template-columns:1fr!important}}
+    .ms-other{display:block;margin:.9rem .2rem 0;font-size:.8rem;color:var(--text-muted);text-decoration:none}
+    .ms-other:hover{color:var(--text-main)}
+    .ms-wp{transition:all .15s}
+    .ms-wp.active{background:rgb(var(--ac-1));color:#fff;border-color:transparent;font-weight:700}
+  </style>
+</head>
+<body class="case-detail-page eda-page" data-dataset="{{ active_dataset }}" style="margin:0;padding:0;">
+
+  <div style="max-width:1400px;margin:1.5rem auto 0;padding:0 1.5rem;">
+    <div class="topbar" style="margin-bottom:1.25rem;">
+      <a href="{{ url_for('view_phase_detail', dataset_name=active_dataset, phase_name='model') }}" class="btn btn-outline">← Model Selection</a>
+      <div class="dataset-pill"><img class="pill-cover" src="{{ url_for('dataset_cover', name=active_dataset) }}" alt=""><span>Dataset : <strong>{{ active_dataset }}</strong></span></div>
+    </div>
+  </div>
+
+
+  <div class="eda-page-wrapper">
+  {% if error %}
+    <section class="section-card empty-phase">
+      <div class="empty-phase-icon">⚠️</div>
+      <h1 style="margin-top:.8rem;">{{ 'Forecasting' if task == 'forecasting' else 'Détection d\'Anomalies' }} impossible</h1>
+      <p style="max-width:62ch;margin-left:auto;margin-right:auto;">{{ error }}</p>
+      <a href="{{ url_for('view_phase_detail', dataset_name=active_dataset, phase_name='split') }}" class="btn btn-primary">← Étape Split</a>
+    </section>
+  {% else %}
+    <div class="eda-layout">
+
+      <!-- ============ SIDEBAR : familles de modèles ============ -->
+      <aside class="eda-sidebar">
+        <div class="eda-sidebar-section-title"><span>{{ 'Forecasting (ML)' if task == 'forecasting' else 'Anomalies' }}</span><span class="eda-sidebar-step-badge">2</span></div>
+        <nav class="eda-nav-list" id="msNav">
+          {% for gid, g in mp.groups.items() %}
+          <a href="#{{ gid }}" class="eda-nav-item {% if loop.first %}active{% endif %}" data-panel="{{ gid }}">
+            <span class="eda-nav-icon">{% if gid == 'all' %}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>{% elif gid in ('individual', 'tree_svm') %}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg>{% else %}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>{% endif %}</span>
+            <div class="eda-nav-text"><span class="eda-nav-title">{{ g.title }}</span><small class="pp-nav-sub">{{ g.sub }}</small></div>
+            <span class="eda-nav-arrow" aria-hidden="true">&rsaquo;</span>
+          </a>
+          {% endfor %}
+          {% if task == 'forecasting' %}
+          <a href="#compare" class="eda-nav-item" data-panel="compare">
+            <span class="eda-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg></span>
+            <div class="eda-nav-text"><span class="eda-nav-title">Comparaison</span><small class="pp-nav-sub">Individuels vs Ensemble</small></div>
+            <span class="eda-nav-arrow" aria-hidden="true">&rsaquo;</span>
+          </a>
+          <a href="#stratcmp" class="eda-nav-item" data-panel="stratcmp">
+            <span class="eda-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/><path d="M3 21h18"/></svg></span>
+            <div class="eda-nav-text"><span class="eda-nav-title">Comparaison des stratégies</span><small class="pp-nav-sub">One-step · Récursif · One-shot</small></div>
+            <span class="eda-nav-arrow" aria-hidden="true">&rsaquo;</span>
+          </a>
+          {% else %}
+          <a href="#anomcmp" class="eda-nav-item" data-panel="anomcmp">
+            <span class="eda-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg></span>
+            <div class="eda-nav-text"><span class="eda-nav-title">Comparaison</span><small class="pp-nav-sub">IF · OCSVM · LOF · EE</small></div>
+            <span class="eda-nav-arrow" aria-hidden="true">&rsaquo;</span>
+          </a>
+          {% endif %}
+        </nav>
+      </aside>
+
+      <!-- ============ CONTENU : un panneau à la fois ============ -->
+      <main class="eda-main-content">
+        <div class="eda-content-header" style="margin-bottom:1.5rem;padding-bottom:.75rem;">
+          <div><h1 class="eda-content-title" id="msTitle" style="font-size:1.85rem;"></h1></div>
+        </div>
+
+        {% for gid, g in mp.groups.items() %}
+        <section class="ms-panel {% if loop.first %}active{% endif %}" id="panel-{{ gid }}" data-g="{{ gid }}"></section>
+        {% endfor %}
+        <section class="ms-panel" id="panel-anomcmp" data-g="anomcmp">
+          <div id="cmpTabs" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.1rem">
+            <button type="button" class="btn btn-outline cmp-tab active" data-tab="summary">📋 Synthèse des 4 modèles</button>
+            <button type="button" class="btn btn-outline cmp-tab" data-tab="consensus">🤝 Consensus &amp; concordance</button>
+            <button type="button" class="btn btn-outline cmp-tab" data-tab="eval">🎯 Évaluation (confusion · frontières)</button>
+          </div>
+          <div id="cmp-summary"></div>
+          <div id="panel-consensus" style="display:none"></div>
+          <div id="panel-anomeval" style="display:none"></div>
+        </section>
+        <section class="ms-panel" id="panel-compare" data-g="compare"></section>
+        <section class="ms-panel" id="panel-stratcmp" data-g="stratcmp"></section>
+      </main>
+    </div>
+  {% endif %}
+  </div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% if not error %}
+<script src="{{ url_for('static', filename='js/plotly.min.js') }}"></script>
+<script>
+(function () {
+  const ds = document.body.dataset.dataset;
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const MP = {{ mp | tojson }};
+  const isAnomaly = MP.task === 'anomaly';
+  const clf = MP.task === 'classification';
+  const pct = v => v == null ? '—' : (100 * v).toFixed(1) + ' %';
+  const f3 = v => v == null ? '—' : Number(v).toFixed(3);
+  const score = v => clf ? pct(v) : f3(v);
+  const rendered = {};
+
+  /* ---------- panel skeleton ---------- */
+  function paramInput(m, p) {
+    const id = `p-${m.id}-${p.k}`;
+    if (p.type === 'choice')
+      return `<label>${esc(p.label)} <select data-m="${m.id}" data-k="${p.k}">${p.choices.map(c => `<option ${c === p.default ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+    const step = p.type === 'float' ? 'any' : '1';
+    return `<label>${esc(p.label)} <input type="number" step="${step}" min="${p.min}" max="${p.max}" data-m="${m.id}" data-k="${p.k}" ${p.default == null ? 'placeholder="illimitée"' : `value="${p.default}"`}></label>`;
+  }
+
+  // paramètres choisis automatiquement par l'étude des variantes : jamais saisis par l'utilisateur
+  const AUTO_PARAMS = ['contamination', 'nu', 'kernel', 'gamma'];
+
+  function buildPanel(gid) {
+    const g = MP.groups[gid], box = $('#panel-' + gid);
+    if (!box) return;
+
+    if (isAnomaly) {
+      box.innerHTML = `
+        <div style="background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:14px;padding:.85rem 1.15rem;margin-bottom:1.1rem;display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap">
+          <div style="font-size:.88rem;font-weight:700;color:var(--text-main)">🤖 Contamination et réglages choisis automatiquement par le modèle</div>
+          <label style="display:flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;cursor:pointer" title="Teste plusieurs noyaux, distances, nombres d'arbres, k… et balaie la contamination, comme SVM / KNN en forecasting">
+            <input type="checkbox" id="study-${gid}" checked> 🧪 Comparer de nombreux paramètres
+          </label>
+          <a href="#anomcmp" class="btn btn-outline" style="margin-left:auto;font-size:.78rem;border-radius:999px;color:rgb(var(--ac-1));border-color:rgb(var(--ac-1) / .3)">📊 Comparer les 4 algorithmes ➔</a>
+        </div>
+        <div class="ms-models" id="models-${gid}">${g.models.map(m => `
+          <div class="ms-model ${m.available ? 'on' : 'na'}" data-m="${m.id}">
+            <div class="ms-mh"><b>${esc(m.name)}</b></div>
+            ${m.available ? `<small class="d">${esc(m.desc)}</small>
+                <small class="d" style="color:rgb(var(--ac-1));font-weight:600">🧪 ${esc(m.study.short)}</small>
+                ${m.params.filter(p => !AUTO_PARAMS.includes(p.k)).length ? `<div class="ms-pp">${m.params.filter(p => !AUTO_PARAMS.includes(p.k)).map(p => paramInput(m, p)).join('')}</div>` : ''}`
+                          : `<span class="ms-lib">Non disponible.</span>`}
+          </div>`).join('')}</div>
+        <p class="ms-note">Détection d'anomalies non supervisée : repérage multivarié des défaillances, des ruptures de régime et des valeurs extrêmes.</p>
+        <div class="ms-actions">
+          <button class="btn btn-primary" id="run-${gid}">Détecter les anomalies</button>
+          <span id="msg-${gid}" style="color:var(--text-muted);font-size:.85rem"></span>
+        </div>
+        <div class="ms-res" id="res-${gid}" style="display:none"></div>`;
+
+      $('#run-' + gid).disabled = !chosen(gid).length;
+      $('#run-' + gid).addEventListener('click', () => run(gid));
+      return;
+    }
+
+    box.innerHTML = `
+      <div style="background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:14px;padding:.85rem 1.15rem;margin-bottom:1.1rem;display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:.6rem">
+          <label style="font-weight:700;font-size:.88rem;color:var(--text-main)">🪟 Fenêtres à comparer (Lags W) :</label>
+        </div>
+        <div style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
+          <span style="font-size:.78rem;color:var(--text-muted);margin-right:.2rem">Fenêtres :</span>
+          ${[3, 6, 9, 12, 24].map(w => `<button type="button" class="btn btn-outline ms-wp active" data-w="${w}" style="padding:.2rem .6rem;font-size:.75rem;border-radius:999px;cursor:pointer">${w} pas</button>`).join('')}
+        </div>
+        <a href="#windows" class="btn btn-outline" style="margin-left:auto;font-size:.78rem;border-radius:999px;color:rgb(var(--ac-1));border-color:rgb(var(--ac-1) / .3)">📊 Comparer 3, 6, 9, 12, 24 ➔</a>
+      </div>
+      <div class="ms-models" id="models-${gid}">${g.models.map(m => `
+        <div class="ms-model ${m.available ? 'on' : 'na'}" data-m="${m.id}">
+          <div class="ms-mh"><b>${esc(m.name)}</b></div>
+          ${m.available ? `<small class="d">${esc(m.study.short)}</small>
+              ${m.params.filter(p => !m.study.overridden.includes(p.k)).length ? `<div class="ms-pp">${m.params.filter(p => !m.study.overridden.includes(p.k)).map(p => paramInput(m, p)).join('')}</div>` : ''}`
+                        : `<span class="ms-lib">Non disponible dans le Python qui exécute l'application${m.error ? ' (' + esc(m.error) + ')' : ''}. Installez-la avec cette commande, puis redémarrez l'application :<br><code style="user-select:all;word-break:break-all">${esc(m.pip)}</code></span>`}
+        </div>`).join('')}</div>
+      <p class="ms-note">Chaque clic entraîne les modèles sur toutes les fenêtres cochées, puis désigne la meilleure fenêtre et le meilleur modèle (validation chronologique : 20 % du train). Métriques : R², MAE, RMSE.</p>
+      <div class="ms-actions">
+        <button class="btn btn-primary" id="run-${gid}">Entraîner et comparer</button>
+        <span id="msg-${gid}" style="color:var(--text-muted);font-size:.85rem"></span>
+      </div>
+      <div class="ms-res" id="res-${gid}" style="display:none"></div>`;
+
+    box.querySelectorAll('.ms-wp').forEach(btn => {
+      btn.addEventListener('click', () => {            // sélection multiple : au moins une fenêtre reste cochée
+        const on = box.querySelectorAll('.ms-wp.active');
+        if (btn.classList.contains('active') && on.length === 1) return;
+        btn.classList.toggle('active');
+      });
+    });
+
+    $('#run-' + gid).disabled = !chosen(gid).length;
+    if ($('#tune-' + gid)) $('#tune-' + gid).addEventListener('change', e => $('#models-' + gid).classList.toggle('tuned', e.target.checked));
+    $('#run-' + gid).addEventListener('click', () => run(gid));
+  }
+  const chosen = gid => MP.groups[gid].models.filter(m => m.available).map(m => m.id);
+  function readParams(gid) {
+    const out = {};
+    $$(`#models-${gid} [data-k]`).forEach(el => { (out[el.dataset.m] = out[el.dataset.m] || {})[el.dataset.k] = el.value === '' ? null : el.value; });
+    return out;
+  }
+
+  /* ---------- results ---------- */
+  const PLOT = () => {
+    const dark = document.documentElement.classList.contains('charts-dark');
+    return { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: dark ? '#e2e8f0' : '#334155', size: 12 }, margin: { t: 40, r: 20, b: 50, l: 55 } };
+  };
+  const PCFG = { displayModeBar: false, responsive: true };
+
+  const drawnViz = {};
+  const ICO_RES = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
+  const ICO_VIZ = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>';
+
+  function drawViz(gid, r) {
+    const names = r.results.map(m => m.name);
+    Plotly.newPlot('bars-' + gid, [
+      { type: 'bar', name: 'Validation (R²)', x: names, y: r.results.map(m => m.val_score), marker: { color: '#14b8a6' } },
+      { type: 'bar', name: 'Test (R²)', x: names, y: r.results.map(m => m.test_score), marker: { color: '#f59e0b' } }
+    ], Object.assign(PLOT(), { barmode: 'group', title: { text: `R² (Validation vs Test) par modèle`, font: { size: 14 } }, yaxis: { rangemode: 'tozero' }, legend: { orientation: 'h', y: -0.2 } }), PCFG);
+
+    if (r.timeline) {
+      Plotly.newPlot('det-' + gid, [
+        { type: 'scatter', mode: 'lines', name: 'Réel (Test)', x: r.timeline.dates, y: r.timeline.actual, line: { color: '#0284c7', width: 2 } },
+        { type: 'scatter', mode: 'lines', name: `Prévu — ${r.timeline.model_name}`, x: r.timeline.dates, y: r.timeline.pred, line: { color: '#f59e0b', width: 2, dash: 'dot' } }
+      ], Object.assign(PLOT(), { title: { text: `Série temporelle sur le test : Réel vs Prévu (${r.timeline.model_name})`, font: { size: 14 } }, xaxis: { title: 'Temps / Dates', tickangle: -25, automargin: true }, yaxis: { title: `Cible : ${esc(r.target)}` }, legend: { orientation: 'h', y: -0.28 } }), PCFG);
+    } else if (r.scatter) {
+      const lo = Math.min(...r.scatter.actual, ...r.scatter.pred), hi = Math.max(...r.scatter.actual, ...r.scatter.pred);
+      Plotly.newPlot('det-' + gid, [
+        { type: 'scatter', mode: 'markers', x: r.scatter.actual, y: r.scatter.pred, marker: { size: 5, opacity: .6, color: '#2563eb' }, name: 'Prédictions' },
+        { type: 'scatter', mode: 'lines', x: [lo, hi], y: [lo, hi], line: { dash: 'dash', color: '#94a3b8' }, name: 'Idéal' }
+      ], Object.assign(PLOT(), { title: { text: `Prédit vs réel — ${r.scatter.model}`, font: { size: 14 } }, xaxis: { title: 'Réel' }, yaxis: { title: 'Prédit' }, showlegend: false }), PCFG);
+    }
+    drawnViz[gid] = true;
+  }
+
+
+  /* ---------- modèles individuels : comparaison des variantes ---------- */
+  const ICO_CMP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg>';
+  const LEARNER_HINT = { svm: 'Noyaux · C', knn: 'Distances · poids · k', tree: 'Critères · profondeur', rf: 'Nb d\'arbres · variables par split', ada: 'Nb d\'estimateurs · learning rate', xgb: 'Nb d\'arbres · profondeur', cat: 'Itérations · profondeur', lgbm: 'Nb d\'arbres · feuilles' };
+  const xlab = v => v === null ? 'illimitée' : v === 'all' ? 'toutes' : String(v);
+
+  function learnerBody(gid, key, r) {
+    const lr = r.learners[key], fin = r.results.find(m => m.id === key);
+    const ok = lr.variants.filter(v => !v.error).sort((a, b) => (b.val_score ?? -1e9) - (a.val_score ?? -1e9));
+    const bad = lr.variants.filter(v => v.error);
+    const head2 = clf ? '<th>AUC</th>' : '';
+    const c2 = v => clf ? `<td>${f3(v.test.roc_auc)}</td>` : '';
+    const rows = ok.map(v => `<tr class="${v.id === lr.best_variant ? 'best' : ''}">
+        <td><b>${esc(v.label)}</b>${v.id === lr.best_variant ? '<span class="ms-badge">Meilleure variante</span>' : ''}${v.overfit ? '<span class="ms-badge of" title="Score train bien supérieur au score test">Sur-apprentissage</span>' : ''}</td>
+        <td>${score(v.val_score)}</td>
+        <td>${score(v.train_score)}</td><td>${score(v.test_score)}</td>${c2(v)}<td>${v.seconds} s</td></tr>`).join('');
+    return `
+      <div style="overflow-x:auto"><table class="ms-table"><thead><tr><th>Variante</th><th>Validation</th><th>Train</th><th>Test</th>${head2}<th>Durée</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${bad.map(v => `<p class="ms-warn">${esc(v.label)} : échec (${esc(v.error)}).</p>`).join('')}
+      <div class="ms-charts"><div class="ms-chart" id="lv-${gid}-${key}"></div><div class="ms-chart" id="ls-${gid}-${key}"></div></div>
+`;
+  }
+
+  function windowGridBody(gid, r) {
+    const bw = r.by_window, byId = {};
+    bw.forEach(b => b.results.forEach(m => { (byId[m.id] = byId[m.id] || {})[b.window] = m; }));
+    let top = null;
+    bw.forEach(b => b.results.forEach(m => { if (m.val_score != null && (!top || m.val_score > top.m.val_score)) top = { w: b.window, m }; }));
+    const ids = r.results.map(m => m.id);
+    const nameOf = id => (r.results.find(m => m.id === id) || {}).name || id;
+    const head = bw.map(b => `<th>W = ${b.window}</th>`).join('');
+    const rows = ids.map(id => {
+      const mine = bw.map(b => byId[id] && byId[id][b.window]).filter(Boolean);
+      const bestMine = mine.reduce((a, m) => (m.val_score ?? -1e9) > (a.val_score ?? -1e9) ? m : a, mine[0]);
+      const bwMine = bw.find(b => byId[id] && byId[id][b.window] === bestMine);
+      const cells = bw.map(b => {
+        const m = byId[id] && byId[id][b.window];
+        if (!m) return '<td>—</td>';
+        const isTop = top && top.m === m;
+        return `<td class="${isTop ? 'best' : ''}" style="${isTop ? 'font-weight:700' : ''}">${f3(m.val_score)} <span style="color:var(--text-muted)">(${f3(m.test_score)})</span></td>`;
+      }).join('');
+      return `<tr class="${top && top.m.id === id ? 'best' : ''}"><td><b>${esc(nameOf(id))}</b>${top && top.m.id === id ? '<span class="ms-badge">Meilleur modèle</span>' : ''}</td>${cells}<td>W = ${bwMine ? bwMine.window : '—'}</td></tr>`;
+    }).join('');
+    const t = top ? top.m.test || {} : {};
+    return `
+      <p style="color:var(--text-secondary);font-size:.88rem;margin:.2rem 0 .6rem">
+        🏆 Meilleure combinaison (selon la validation) : <b>${top ? esc(top.m.name) : '—'}</b> avec une fenêtre de <b>W = ${top ? top.w : '—'}</b>
+        — R² validation ${top ? f3(top.m.val_score) : '—'}, R² test ${top ? f3(top.m.test_score) : '—'}, MAE ${t.mae != null ? f3(t.mae) : '—'}, RMSE ${t.rmse != null ? f3(t.rmse) : '—'}.</p>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>Modèle</th>${head}<th>Meilleure fenêtre</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="ms-note">Cellule = R² en validation (R² sur le test). Le détail des variantes et des courbes ci-dessous correspond à la meilleure fenêtre (W = ${r.window_size}).</p>
+      <div class="ms-charts"><div class="ms-chart" id="wg-${gid}"></div></div>`;
+  }
+
+  function drawWindowGrid(gid, r) {
+    const bw = r.by_window, x = bw.map(b => 'W = ' + b.window);
+    const traces = r.results.map(res => ({
+      type: 'scatter', mode: 'lines+markers', name: res.name, x,
+      y: bw.map(b => { const m = b.results.find(q => q.id === res.id); return m ? m.val_score : null; }), marker: { size: 8 }
+    }));
+    Plotly.newPlot('wg-' + gid, traces, Object.assign(PLOT(), { title: { text: 'R² en validation selon la fenêtre glissante', font: { size: 14 } },
+      xaxis: { title: 'Taille de fenêtre', type: 'category' }, yaxis: { title: 'R² (validation)' }, legend: { orientation: 'h', y: -0.3 } }), PCFG);
+  }
+
+  function drawLearner(gid, key, r) {
+    const lr = r.learners[key], ok = lr.variants.filter(v => !v.error).sort((a, b) => (b.val_score ?? -1e9) - (a.val_score ?? -1e9));
+    const names = ok.map(v => v.label);
+    Plotly.newPlot(`lv-${gid}-${key}`, [
+      { type: 'bar', name: 'Train', x: names, y: ok.map(v => v.train_score), marker: { color: '#94a3b8' } },
+      { type: 'bar', name: 'Validation', x: names, y: ok.map(v => v.val_score), marker: { color: ok.map(v => v.id === lr.best_variant ? '#10b981' : '#14b8a6') } },
+      { type: 'bar', name: 'Test', x: names, y: ok.map(v => v.test_score), marker: { color: '#f59e0b' } }
+    ], Object.assign(PLOT(), { barmode: 'group', title: { text: `${r.metric} par variante`, font: { size: 14 } }, yaxis: { rangemode: 'tozero' },
+        xaxis: { tickangle: -25, automargin: true }, legend: { orientation: 'h', y: -0.45 }, margin: { t: 40, r: 20, b: 60, l: 55 } }), PCFG);
+    const sw = lr.sweep, pts = sw.points, x = pts.map(p => xlab(p.value)), bi = pts.findIndex(p => p.value === sw.chosen);
+    Plotly.newPlot(`ls-${gid}-${key}`, [
+      { type: 'scatter', mode: 'lines+markers', name: 'Train', x, y: pts.map(p => p.train), line: { color: '#94a3b8', dash: 'dot' }, marker: { size: 7 } },
+      { type: 'scatter', mode: 'lines+markers', name: 'Validation', x, y: pts.map(p => p.val), line: { color: '#14b8a6', width: 3 }, marker: { size: 8 } },
+      ...(bi >= 0 ? [{ type: 'scatter', mode: 'markers', name: 'Choisi', x: [x[bi]], y: [pts[bi].val], marker: { size: 16, symbol: 'star', color: '#f59e0b', line: { color: '#fff', width: 1 } } }] : [])
+    ], Object.assign(PLOT(), { title: { text: `${sw.label} — variante « ${lr.best_label} »`, font: { size: 14 } }, xaxis: { title: sw.label, type: 'category' },
+        yaxis: { title: r.metric }, legend: { orientation: 'h', y: -0.25 } }), PCFG);
+  }
+
+  function render(gid, r, autoOpen) {
+    const best = r.results.find(m => m.id === r.best);
+    const head = '<th>R² (test)</th><th>EV (test)</th><th>MAE (test)</th><th>RMSE (test)</th>';
+    const cells = m => `<td><b>${f3(m.test_score)}</b></td><td>${m.test && m.test.ev != null ? f3(m.test.ev) : '—'}</td><td>${m.test && m.test.mae != null ? f3(m.test.mae) : '—'}</td><td>${m.test && m.test.rmse != null ? f3(m.test.rmse) : '—'}</td>`;
+    const rows = r.results.map(m => `<tr class="${m.id === r.best ? 'best' : ''}">
+        <td><b>${esc(m.name)}</b>${m.variant ? ` <span style="color:var(--text-secondary)">· ${esc(m.variant)}</span>` : ''}${m.id === r.best ? '<span class="ms-badge">Meilleur</span>' : ''}${m.overfit ? '<span class="ms-badge of" title="Score train bien supérieur au score test">Sur-apprentissage</span>' : ''}
+          <div class="ms-params-cell">${Object.entries(m.params).map(([k, v]) => `${esc(k)}=${v === null ? 'None' : esc(v)}`).join(' · ')}</div></td>
+        <td>${f3(m.val_score)}</td>
+        <td>${f3(m.train_score)}</td>${cells(m)}<td>${m.seconds} s</td></tr>`).join('');
+    const box = $('#res-' + gid);
+    box.style.display = '';
+    Object.keys(drawnViz).filter(k => k.startsWith(gid) && k !== gid).forEach(k => delete drawnViz[k]);
+    drawnViz[gid] = false;
+    const L = r.learners ? r.results.map(m => m.id).filter(k => r.learners[k]) : [];
+    const learnerItems = L.map(k => `<div class="acc-item" data-sub="learner-${k}" data-key="${k}">
+        <button type="button" class="acc-head" aria-expanded="false"><span class="acc-ico">${ICO_CMP}</span>
+          <span class="acc-text"><span class="acc-title">${esc(r.learners[k].name)}</span><span class="acc-hint">${esc(LEARNER_HINT[k] || '')}</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+        <div class="acc-body" hidden>${learnerBody(gid, k, r)}</div></div>`).join('');
+    const gridItem = r.by_window ? `<div class="acc-item" data-sub="grid">
+        <button type="button" class="acc-head" aria-expanded="false"><span class="acc-ico">${ICO_CMP}</span>
+          <span class="acc-text"><span class="acc-title">Meilleure fenêtre & meilleur modèle</span><span class="acc-hint">${r.by_window.length} fenêtres × ${r.results.length} modèles</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+        <div class="acc-body" hidden>${windowGridBody(gid, r)}</div></div>` : '';
+    box.innerHTML = `<div class="acc-list" style="display:flex;flex-direction:column;max-width:none">
+      ${gridItem}
+      ${learnerItems}
+      <div class="acc-item" data-sub="results">
+        <button type="button" class="acc-head" aria-expanded="false"><span class="acc-ico">${ICO_RES}</span>
+          <span class="acc-text"><span class="acc-title">${L.length ? 'Résultat général — les ' + L.length + ' modèles' : 'Résultats'}</span><span class="acc-hint">${L.length ? 'Meilleurs modèles face à face' : 'Tableau des scores par modèle'}</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+        <div class="acc-body" hidden>
+          <p style="color:var(--text-secondary);font-size:.88rem;margin:.2rem 0 .6rem">
+            Meilleur modèle selon la validation (${esc(r.metric)}) : <b>${esc(best.name)}</b>, avec R² = ${f3(best.test_score)}, MAE = ${best.test && best.test.mae != null ? f3(best.test.mae) : '—'}, RMSE = ${best.test && best.test.rmse != null ? f3(best.test.rmse) : '—'} sur le jeu de test (${r.n_test} pas temporels jamais vus).</p>
+          <div style="overflow-x:auto"><table class="ms-table">
+            <thead><tr><th>Modèle</th><th>Validation (R²)</th><th>Train (R²)</th>${head}<th>Durée</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>
+        </div>
+      </div>
+      <div class="acc-item" data-sub="viz">
+        <button type="button" class="acc-head" aria-expanded="false"><span class="acc-ico">${ICO_VIZ}</span>
+          <span class="acc-text"><span class="acc-title">Visualisations & Courbe Temporelle</span><span class="acc-hint">Prédictions vs Réel et scores</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+        <div class="acc-body" hidden>
+          <div class="ms-charts"><div class="ms-chart" id="bars-${gid}"></div><div class="ms-chart" id="det-${gid}"></div></div>
+        </div>
+      </div>
+    </div>`;
+
+    const setOpen = (item, open) => {
+      item.classList.toggle('open', open);
+      item.querySelector('.acc-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+      item.querySelector('.acc-body').hidden = !open;
+      if (open && item.dataset.key) {
+        const k = item.dataset.key;
+        if (!drawnViz[gid + k]) { drawLearner(gid, k, r); drawnViz[gid + k] = true; }
+        else [`lv-${gid}-${k}`, `ls-${gid}-${k}`].forEach(id => { const el = document.getElementById(id); if (el) Plotly.Plots.resize(el); });
+      }
+      if (open && item.dataset.sub === 'grid') {
+        if (!drawnViz[gid + 'grid']) { drawWindowGrid(gid, r); drawnViz[gid + 'grid'] = true; }
+        else { const el = document.getElementById('wg-' + gid); if (el) Plotly.Plots.resize(el); }
+      }
+      if (open && item.dataset.sub === 'viz') {          // Plotly a besoin d'un conteneur visible
+        if (!drawnViz[gid]) drawViz(gid, r);
+        else ['bars-', 'det-'].forEach(p => { const el = document.getElementById(p + gid); if (el) Plotly.Plots.resize(el); });
+      }
+    };
+    $$('#res-' + gid + ' .acc-item').forEach(item => item.querySelector('.acc-head').addEventListener('click', () => setOpen(item, !item.classList.contains('open'))));
+    if (autoOpen) setOpen(box.querySelector('[data-sub="grid"]') || box.querySelector('[data-sub="results"]'), true);
+    rendered[gid] = true;
+  }
+
+  /* ---------- mode AUTO : paramètres choisis par chaque modèle ---------- */
+  const PARAM_LBL = { contamination: 'contamination', nu: 'nu', n_estimators: 'arbres', n_neighbors: 'k', kernel: 'noyau', gamma: 'gamma', support_fraction: 'support' };
+  const fmtParams = p => Object.entries(p || {}).filter(([k, v]) => v !== null && v !== undefined)
+    .map(([k, v]) => `${PARAM_LBL[k] || k} = <b>${typeof v === 'number' && v < 1 ? (v * 100).toFixed(1).replace(/\.0$/, '') + ' %' : esc(String(v))}</b>`).join(' · ');
+  function autoTable(list, best) {
+    const rows = list.map(m => `<tr class="${m.id === best ? 'best' : ''}">
+      <td><b>${esc(m.name)}</b>${m.id === best ? ' 🏆' : ''}</td>
+      <td><b style="color:#ef4444">${m.chosen_contamination != null ? (m.chosen_contamination * 100).toFixed(1) + ' %' : '—'}</b></td>
+      <td style="font-size:.8rem">${fmtParams(m.params)}</td>
+    </tr>`).join('');
+    return `<h3 class="ms-h3">🤖 Choix automatique (contamination &amp; hyperparamètres)</h3>
+      <p style="color:var(--text-secondary);font-size:.84rem;margin:0 0 .8rem">Chaque modèle choisit lui-même sa contamination et ses réglages (heuristique non supervisée : à valider avec votre connaissance métier).</p>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>Modèle</th><th>Contamination retenue</th><th>Réglages retenus</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+  }
+
+  /* ---------- détection d'anomalies : affichage d'un groupe ---------- */
+  const AN_COL = { iforest: '#14b8a6', ocsvm: '#2563eb', lof: '#f59e0b', ee: '#a855f7' };
+  const AN_FAM = { iforest: 'Arbres', ocsvm: 'Noyau / frontière', lof: 'Densité locale', ee: 'Géométrie (covariance)' };
+  const fq = v => v == null ? '—' : Number(v).toFixed(3);
+  const iv = v => v == null ? '—' : String(v);
+  const accItem = (sub, ico, title, hint, body) => `<div class="acc-item open" data-sub="${sub}">
+      <button type="button" class="acc-head" aria-expanded="true"><span class="acc-ico">${ico}</span>
+        <span class="acc-text"><span class="acc-title">${title}</span><span class="acc-hint">${hint}</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+      <div class="acc-body">${body}</div></div>`;
+
+  // qualité / séparation / stabilité du modèle final : point retenu de la courbe de contamination, sinon meilleur candidat du réglage auto
+  function finalQ(r, m) {
+    const lr = r.learners && r.learners[m.id];
+    if (lr && lr.sweep) {
+      const pt = lr.sweep.points.find(p => p.value === lr.sweep.chosen);
+      if (pt) return { quality: pt.quality, separation: pt.separation, stability: pt.stability };
+    }
+    const t = (m.tuning || [])[0];
+    return t ? { quality: t.quality, separation: t.separation, stability: t.stability } : { quality: m.quality, separation: null, stability: null };
+  }
+
+  function renderAnomaly(gid, r, autoOpen) {
+    const box = $('#res-' + gid);
+    box.style.display = '';
+    const m = r.results[0], key = m.id, lr = r.learners && r.learners[key], q = finalQ(r, m);
+    const col = AN_COL[key] || '#14b8a6';
+
+    const kpi = (label, val, sub) => `<div style="flex:1;min-width:150px;background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:14px;padding:.75rem 1rem">
+        <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em">${label}</div>
+        <div style="font-size:1.45rem;font-weight:800;color:var(--text-main);line-height:1.25">${val}</div>
+        <div style="font-size:.74rem;color:var(--text-secondary)">${sub || ''}</div></div>`;
+    const kpis = `<div style="display:flex;flex-wrap:wrap;gap:.7rem;margin-bottom:1rem">
+        ${kpi('Anomalies détectées', `<span style="color:#ef4444">${m.n_anomalies.toLocaleString('fr-FR')}</span>`, `${m.anomaly_pct} % des ${r.n_samples.toLocaleString('fr-FR')} observations`)}
+        ${kpi('Contamination retenue', m.chosen_contamination != null ? (m.chosen_contamination * 100).toFixed(1) + ' %' : '—', 'choisie automatiquement')}
+        ${kpi('Qualité', fq(q.quality), `séparation ${fq(q.separation)} · stabilité ${fq(q.stability)}`)}
+        ${kpi('Durée', m.seconds + ' s', `${r.n_features} variables`)}
+      </div>`;
+
+    const rows = `<tr class="best">
+      <td><b>${esc(m.name)}</b>${m.variant ? ` <span style="color:var(--text-secondary)">· ${esc(m.variant)}</span>` : ''}</td>
+      <td><b style="color:#ef4444">${m.n_anomalies.toLocaleString('fr-FR')}</b> <span style="font-size:.78rem;color:var(--text-muted)">(${m.anomaly_pct} %)</span></td>
+      <td>${m.n_inliers.toLocaleString('fr-FR')}</td>
+      <td><span style="color:#ef4444;font-weight:700">${m.mean_anomaly_score} / 100</span></td>
+      <td>${m.mean_inlier_score} / 100</td>
+      <td>${fq(q.quality)}</td><td>${fq(q.separation)}</td><td>${fq(q.stability)}</td>
+      <td>${m.seconds} s</td>
+    </tr>`;
+
+    const ts = !(r.timeline && r.timeline.has_time === false);     // false : le jeu de données n'est pas une série temporelle
+    const topRows = (r.top_anomalies || []).map(a => `<tr>
+      <td>#${a.idx}</td>
+      ${ts ? `<td><b>${esc(a.date)}</b></td>` : ''}
+      <td>${f3(a.target_val)}</td>
+      <td><span style="color:#ef4444;font-weight:700">${a.score} / 100</span></td>
+      <td style="font-size:.78rem;color:var(--text-secondary)">${a.deviations.map(d => `<span style="display:inline-block;padding:.1rem .4rem;border-radius:6px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);margin-right:.3rem">${esc(d)}</span>`).join('')}</td>
+    </tr>`).join('');
+
+    let studyHtml = '';
+    if (lr) {
+      const vrows = lr.variants.map(v => v.error
+        ? `<tr><td>${esc(v.label)}</td><td colspan="10" style="color:#b45309">${esc(v.error)}</td></tr>`
+        : `<tr class="${v.id === lr.best_variant ? 'best' : ''}"><td>${esc(v.label)}${v.id === lr.best_variant ? '<span class="ms-badge">Retenue</span>' : ''}</td>
+            <td>${iv(v.tp)}</td><td>${iv(v.fp)}</td><td>${iv(v.tn)}</td><td>${iv(v.fn)}</td><td>${fq(v.tpr)}</td><td>${fq(v.tnr)}</td><td>${fq(v.precision)}</td><td>${fq(v.f1)}</td><td>${fq(v.auc)}</td><td>${v.seconds} s</td></tr>`).join('');
+      studyHtml = accItem('anom-study', ICO_CMP, 'Étude des variantes de réglage', esc(ANOM_STUDY_HINT[key] || 'Comparaison des hyperparamètres'),
+        `<div style="overflow-x:auto"><table class="ms-table"><thead><tr><th>Variante</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>Rappel (TPR)</th><th>TNR</th><th>Précision</th><th>F1</th><th>AUC</th><th>Durée</th></tr></thead><tbody>${vrows}</tbody></table></div>
+         <p class="ms-note" style="margin-top:.4rem">Chaque variante est testée sur des anomalies <b>injectées</b> (5 % des lignes décalées de 3,5 à 6 écarts-types) : TP = anomalies retrouvées, FP = fausses alertes, TN = normaux laissés tranquilles, FN = anomalies manquées, AUC = aire sous la courbe ROC. La variante « Retenue » (celle utilisée pour la détection) reste choisie sans étiquettes, par le critère de qualité non supervisé.</p>
+         <div class="ms-charts"><div class="ms-chart" id="anom-var-${gid}"></div><div class="ms-chart" id="anom-sweep-${gid}"></div></div>`);
+    } else if (r.auto) {
+      studyHtml = accItem('anom-auto', ICO_CMP, 'Choix automatique des paramètres', 'Meilleurs candidats testés', autoTable(r.results, r.best));
+    }
+
+    box.innerHTML = `
+      <div class="acc-list" style="display:flex;flex-direction:column;max-width:none">
+        ${accItem('anom-results', ICO_RES, 'Résultats & métriques', 'Nombre, taux et qualité des détections',
+          `${kpis}<div style="overflow-x:auto"><table class="ms-table">
+              <thead><tr><th>Modèle</th><th>Anomalies détectées</th><th>Inliers (normaux)</th><th>Score anomalie moyen</th><th>Score inlier moyen</th><th>Qualité</th><th>Séparation</th><th>Stabilité</th><th>Durée</th></tr></thead>
+              <tbody>${rows}</tbody></table></div>`)}
+        ${studyHtml}
+        ${accItem('anom-viz', ICO_VIZ, ts ? 'Visualisations & courbe temporelle' : 'Visualisations', ts ? 'Série chronologique et histogramme des scores' : 'Projection ACP des observations et histogramme des scores',
+          `<div class="ms-charts"><div class="ms-chart" id="anom-time-${gid}"></div><div class="ms-chart" id="anom-hist-${gid}"></div></div>`)}
+        ${accItem('anom-eval', ICO_CMP, 'Évaluation (anomalies injectées)', 'Matrice de confusion · TP/FP/TN/FN · précision · rappel · F1 · frontière de décision',
+          `<div id="pe-${gid}"></div>`)}
+        ${accItem('anom-top', ICO_CMP, 'Top 15 des anomalies les plus extrêmes', 'Points les plus atypiques et variables déviantes',
+          `<div style="overflow-x:auto"><table class="ms-table">
+              <thead><tr><th>Index</th>${ts ? '<th>Date / Horodatage</th>' : ''}<th>Valeur (${esc(r.target)})</th><th>Score d'anomalie</th><th>Facteurs atypiques dominants</th></tr></thead>
+              <tbody>${topRows}</tbody></table></div>`)}
+      </div>
+    `;
+
+    box.querySelectorAll('.acc-item .acc-head').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = btn.closest('.acc-item');
+        const open = !item.classList.contains('open');
+        item.classList.toggle('open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        item.querySelector('.acc-body').hidden = !open;
+        if (open) item.querySelectorAll('.js-plotly-plot').forEach(el => Plotly.Plots.resize(el));
+      });
+    });
+
+    drawAnomalyCharts(gid, r);
+    drawAnomalyStudy(gid, r);
+    buildModelEval(gid);
+    rendered[gid] = true;
+  }
+
+  const ANOM_STUDY_HINT = {
+    iforest: 'Nombre d\'arbres × part des variables par arbre', ocsvm: 'Noyaux RBF (scale / auto), linéaire, polynomial, sigmoïde',
+    lof: 'Nombre de voisins k × distance (euclidienne / Manhattan)', ee: 'Taille du support robuste (FastMCD)'
+  };
+
+  function drawAnomalyStudy(gid, r) {
+    const key = r.results[0].id, lr = r.learners && r.learners[key];
+    if (!lr) return;
+    const ok = lr.variants.filter(v => !v.error), col = AN_COL[key] || '#14b8a6';
+    if (ok.length && document.getElementById(`anom-var-${gid}`)) {
+      Plotly.newPlot(`anom-var-${gid}`, [{
+        type: 'bar', x: ok.map(v => v.label), y: ok.map(v => v.f1),
+        marker: { color: ok.map(v => v.id === lr.best_variant ? col : '#94a3b8') },
+        hovertemplate: '%{x}<br>F1 : %{y:.3f}<extra></extra>'
+      }], Object.assign(PLOT(), {
+        title: { text: 'F1 par variante (anomalies injectées)', font: { size: 14 } },
+        yaxis: { title: 'F1' }, xaxis: { tickangle: -30, automargin: true }, showlegend: false, margin: { t: 40, r: 20, b: 90, l: 55 }
+      }), PCFG);
+    }
+    const sw = lr.sweep;
+    if (sw && sw.points.length && document.getElementById(`anom-sweep-${gid}`)) {
+      const x = sw.points.map(p => +(p.value * 100).toFixed(2));
+      const line = (k, name, color) => ({ type: 'scatter', mode: 'lines+markers', name, x, y: sw.points.map(p => p[k]), line: { color, width: 2 }, marker: { size: 6 } });
+      Plotly.newPlot(`anom-sweep-${gid}`, [line('quality', 'Qualité', col), line('separation', 'Séparation', '#2563eb'), line('stability', 'Stabilité', '#f59e0b')],
+        Object.assign(PLOT(), {
+          title: { text: 'Balayage du taux de contamination', font: { size: 14 } },
+          xaxis: { title: 'Contamination (% des observations)' }, yaxis: { title: 'Score (0 → 1)' },
+          shapes: [{ type: 'line', x0: sw.chosen * 100, x1: sw.chosen * 100, yref: 'paper', y0: 0, y1: 1, line: { color: '#ef4444', dash: 'dash', width: 2 } }],
+          annotations: [{ x: sw.chosen * 100, yref: 'paper', y: 1, text: `retenu : ${(sw.chosen * 100).toFixed(1)} %`, showarrow: false, yanchor: 'bottom', font: { color: '#ef4444', size: 11 } }],
+          legend: { orientation: 'h', y: -0.25 }
+        }), PCFG);
+    }
+  }
+
+  /* ---------- évaluation d'UN algorithme (anomalies injectées) ---------- */
+  function buildModelEval(gid) {
+    const key = MP.groups[gid].models[0].id, box = $('#pe-' + gid);
+    if (!box) return;
+    box.innerHTML = `
+      <p class="ms-note" style="margin-top:0">Sans étiquettes « anomalie » dans le jeu de données, on <b>injecte des anomalies connues</b> (décalage de 3,5 à 6 écarts-types sur la moitié des variables) dans 5 % des lignes,
+        puis on regarde lesquelles ce modèle retrouve. Anomalie = classe positive.</p>
+      <div class="ms-actions" style="margin-bottom:1rem;background:var(--bg-input);padding:.8rem 1.1rem;border-radius:14px;border:1px solid var(--border-subtle)">
+        <button class="btn btn-primary" id="pe-run-${gid}">Lancer l'évaluation</button>
+        <span id="pe-msg-${gid}" style="color:var(--text-muted);font-size:.85rem"></span>
+      </div>
+      <div class="ms-res" id="pe-res-${gid}" style="display:none"></div>`;
+    $('#pe-run-' + gid).addEventListener('click', () => runModelEval(gid, key));
+    loadModelEval(gid, key);
+  }
+
+  async function loadModelEval(gid, key) {
+    const msg = $('#pe-msg-' + gid);
+    try {
+      const j = await (await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/eval/saved?model=${encodeURIComponent(key)}`)).json();
+      if (j.status === 'ok' && j.result) {
+        renderAnomEval(j.result, `#pe-res-${gid}`, `pe-${gid}`);
+        msg.textContent = `Dernière évaluation enregistrée le ${String(j.result.created_at || '').replace('T', ' à ')}.`;
+      } else msg.textContent = 'Aucune évaluation enregistrée : cliquez sur « Lancer l\'évaluation ».';
+    } catch (e) { msg.textContent = 'Prêt à lancer l\'évaluation.'; }
+  }
+
+  async function runModelEval(gid, key) {
+    const btn = $('#pe-run-' + gid), msg = $('#pe-msg-' + gid);
+    btn.disabled = true; msg.textContent = 'Démarrage…';
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/eval/run`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ models: [key] }) });
+      const j = await r.json();
+      if (j.status !== 'started') throw new Error(j.message || 'Échec du lancement');
+      let res = null;
+      for (;;) {
+        await sleep(800);
+        const s = await (await fetch(`/api/model/${encodeURIComponent(ds)}/status/${j.job_id}`)).json();
+        if (s.status === 'running') { msg.textContent = `Évaluation… (${s.elapsed} s)`; continue; }
+        if (s.status === 'error') throw new Error(s.message || 'Erreur');
+        res = s.result; break;
+      }
+      msg.textContent = `✓ Évaluation terminée en ${res.seconds} s.`;
+      renderAnomEval(res, `#pe-res-${gid}`, `pe-${gid}`);
+    } catch (e) {
+      msg.innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>`;
+    } finally { btn.disabled = false; }
+  }
+
+  function drawAnomalyCharts(gid, r) {
+    const tl = r.timeline;
+    const normalDates = [], normalVals = [];
+    const anomDates = [], anomVals = [], anomScores = [];
+
+    for (let i = 0; i < tl.dates.length; i++) {
+      if (tl.is_anomaly[i]) {
+        anomDates.push(tl.dates[i]);
+        anomVals.push(tl.values[i]);
+        anomScores.push(tl.scores[i]);
+      } else {
+        normalDates.push(tl.dates[i]);
+        normalVals.push(tl.values[i]);
+      }
+    }
+
+    if (tl.has_time === false && tl.pca) {
+      const nx = [], ny = [], ax = [], ay = [], asc = [];
+      tl.is_anomaly.forEach((a, i) => { if (a) { ax.push(tl.pca.x[i]); ay.push(tl.pca.y[i]); asc.push(tl.scores[i]); } else { nx.push(tl.pca.x[i]); ny.push(tl.pca.y[i]); } });
+      const pv = tl.pca.var || [];
+      Plotly.newPlot(`anom-time-${gid}`, [
+        { type: 'scattergl', mode: 'markers', name: 'Points normaux (Inliers)', x: nx, y: ny, marker: { size: 5, color: '#0284c7', opacity: 0.55 } },
+        { type: 'scattergl', mode: 'markers', name: `Anomalies — ${tl.model_name}`, x: ax, y: ay, text: asc.map(v => `Score: ${v}/100`),
+          marker: { size: 8, color: '#ef4444', line: { color: '#ffffff', width: 1 } } }
+      ], Object.assign(PLOT(), {
+        title: { text: `Projection ACP & détections — ${tl.model_name}`, font: { size: 14 } },
+        xaxis: { title: `Composante 1 (${((pv[0] || 0) * 100).toFixed(0)} %)`, zeroline: false },
+        yaxis: { title: `Composante 2 (${((pv[1] || 0) * 100).toFixed(0)} %)`, zeroline: false },
+        legend: { orientation: 'h', y: -0.28 }
+      }), PCFG);
+    } else
+    Plotly.newPlot(`anom-time-${gid}`, [
+      {
+        type: 'scatter', mode: 'lines+markers', name: 'Points normaux (Inliers)',
+        x: normalDates, y: normalVals,
+        line: { color: '#64748b', width: 1.2 },
+        marker: { size: 3.5, color: '#0284c7', opacity: 0.7 }
+      },
+      {
+        type: 'scatter', mode: 'markers', name: `Anomalies — ${tl.model_name}`,
+        x: anomDates, y: anomVals,
+        text: anomScores.map(s => `Score: ${s}/100`),
+        marker: { size: 9, color: '#ef4444', symbol: 'circle', line: { color: '#ffffff', width: 1.5 } }
+      }
+    ], Object.assign(PLOT(), {
+      title: { text: `Série temporelle & Détections — ${tl.model_name}`, font: { size: 14 } },
+      xaxis: { title: 'Temps / Horodatage', tickangle: -25, automargin: true },
+      yaxis: { title: `Cible : ${esc(tl.target)}` },
+      legend: { orientation: 'h', y: -0.28 }
+    }), PCFG);
+
+    const sh = r.score_hist;
+    Plotly.newPlot(`anom-hist-${gid}`, [
+      {
+        type: 'bar', name: 'Distribution des scores',
+        x: sh.bin_centers, y: sh.counts,
+        marker: { color: sh.bin_centers.map(x => x >= sh.threshold ? '#ef4444' : '#14b8a6') }
+      }
+    ], Object.assign(PLOT(), {
+      title: { text: `Distribution des scores d'anomalie (${sh.model_name})`, font: { size: 14 } },
+      xaxis: { title: "Score d'anomalie (0 = normal, 100 = extrême)" },
+      yaxis: { title: "Nombre d'observations" },
+      shapes: [
+        { type: 'line', x0: sh.threshold, x1: sh.threshold, y0: 0, y1: Math.max(...sh.counts), line: { color: '#ef4444', dash: 'dash', width: 2 } }
+      ],
+      annotations: [
+        { x: sh.threshold, y: Math.max(...sh.counts) * 0.9, text: `Seuil: ${sh.threshold}`, showarrow: true, arrowhead: 2, ax: 40, ay: 0, font: { color: '#ef4444', size: 11 } }
+      ],
+      showlegend: false
+    }), PCFG);
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function run(gid) {
+    const btn = $('#run-' + gid), msg = $('#msg-' + gid);
+    btn.disabled = true; msg.textContent = isAnomaly ? 'Détection en cours…' : 'Démarrage…';
+    const wins = isAnomaly ? [] : $$(`#panel-${gid} .ms-wp.active`).map(b => parseInt(b.dataset.w, 10)).sort((a, b) => a - b);
+    const winVal = wins[0] || MP.window_size || 5;
+    const params = readParams(gid);
+
+    try {
+      const payload = isAnomaly ? {
+        task: 'anomaly', group: gid, models: chosen(gid), params: params, auto: true, study: !!($('#study-' + gid) && $('#study-' + gid).checked)
+      } : {
+        task: MP.task, group: gid, models: chosen(gid), window_size: winVal, windows: wins.length > 1 ? wins : undefined,
+        tune: $('#tune-' + gid) ? $('#tune-' + gid).checked : false, params: params
+      };
+      const res = await fetch(`/api/model/${encodeURIComponent(ds)}/run`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const j = await res.json();
+      if (!res.ok || !j.job_id) throw new Error(j.message || 'Erreur');
+      for (;;) {                                        // suivi de la tâche en arrière-plan
+        await sleep(800);
+        const s = await (await fetch(`/api/model/${encodeURIComponent(ds)}/status/${j.job_id}`)).json();
+        if (s.status === 'running') {
+          msg.textContent = isAnomaly ?
+            `Calcul… ${s.done}/${s.total}${s.current ? ' · ' + s.current : ''} (${s.elapsed} s)` :
+            (wins.length > 1 ? `Fenêtre ${Math.min(s.done + 1, s.total)}/${s.total} · ${s.current || ''} (${s.elapsed} s)` :
+              `Entraînement… ${s.done}/${s.total}${s.current ? ' · ' + s.current : ''} (${s.elapsed} s)`);
+        } else if (s.status === 'done') {
+          msg.textContent = `✓ ${isAnomaly ? 'Détection terminée' : 'Terminé'} en ${s.elapsed} s`;
+          MP.groups[gid].saved = s.result;
+          if (isAnomaly) renderAnomaly(gid, s.result, true);
+          else render(gid, s.result, true);
+          $('#res-' + gid).scrollIntoView({ behavior: 'smooth', block: 'start' });
+          break;
+        } else throw new Error(s.message || 'Erreur');
+      }
+    } catch (e) { msg.textContent = e.message; }
+    btn.disabled = !chosen(gid).length;
+  }
+
+  /* ---------- comparaison individuels vs ensemble ---------- */
+  const FAM = { individual: { label: 'Modèles individuels', color: '#14b8a6' }, ensemble: { label: 'Ensemble learning', color: '#2563eb' } };
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const diff = (a, b) => clf ? (100 * (a - b)).toFixed(1) + ' pts' : (a - b).toFixed(3);
+
+  const CMP_SUBS = { individual: 'Modèles individuels', ensemble: 'Ensemble learning', ranking: 'Classement général', charts: 'Visualisations', conclusion: 'Conclusion' };
+
+  function renderCompare() {
+    const box = $('#panel-compare');
+    if (isAnomaly) {
+      const S = {
+        tree_svm: MP.groups.tree_svm && MP.groups.tree_svm.saved,
+        density_geom: MP.groups.density_geom && MP.groups.density_geom.saved
+      };
+      const missing = Object.keys(S).filter(k => !S[k]);
+      if (missing.length) {
+        box.innerHTML = `<div class="cmp-empty"><b>Comparaison des deux familles impossible pour l'instant.</b><br>
+          Entraînez d'abord les deux familles d'anomalies :
+          ${missing.map(k => `<br>• ${esc(MP.groups[k] ? MP.groups[k].title : k)} : pas encore calculé`).join('')}<br>
+          ${missing.map(k => `<button class="btn btn-primary" data-go="${k}">Aller à « ${esc(MP.groups[k] ? MP.groups[k].title : k)} »</button>`).join('')}</div>`;
+        $$('#panel-compare [data-go]').forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', '#' + b.dataset.go); show(b.dataset.go); }));
+        return;
+      }
+
+      const all = [];
+      Object.keys(S).forEach(f => S[f].results.forEach(m => all.push({ ...m, fam: f })));
+      const rows = all.map(m => `<tr>
+        <td><b>${esc(m.name)}</b></td>
+        <td><span class="cmp-dot" style="background:${m.fam === 'tree_svm' ? '#14b8a6' : '#2563eb'}"></span>${esc(MP.groups[m.fam].title)}</td>
+        <td><b style="color:#ef4444">${m.n_anomalies.toLocaleString('fr-FR')}</b></td>
+        <td>${m.anomaly_pct} %</td>
+        <td>${m.n_inliers.toLocaleString('fr-FR')}</td>
+        <td><span style="color:#ef4444;font-weight:700">${m.mean_anomaly_score} / 100</span></td>
+        <td>${m.seconds} s</td>
+      </tr>`).join('');
+
+      box.innerHTML = `
+        <h3 class="ms-h3">Comparaison des deux familles d'algorithmes</h3>
+        <p style="color:var(--text-secondary);font-size:.85rem;margin:0 0 .8rem">Arbres & Séparation (Isolation Forest, One-Class SVM) face à Densité & Géométrie (LOF, Elliptic Envelope).</p>
+        <div style="overflow-x:auto"><table class="ms-table">
+          <thead><tr><th>Modèle</th><th>Famille</th><th>Anomalies détectées</th><th>Taux (%)</th><th>Inliers (normaux)</th><th>Score moyen</th><th>Durée</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+        <div style="margin-top:1.4rem">
+          <a href="#consensus" class="btn btn-primary">➔ Voir le Consensus unanime des 4 modèles</a>
+        </div>
+      `;
+      return;
+    }
+
+    const S = { individual: MP.groups.individual && MP.groups.individual.saved, ensemble: MP.groups.ensemble && MP.groups.ensemble.saved };
+    const missing = Object.keys(S).filter(k => !S[k]);
+    if (missing.length) {
+      box.innerHTML = `<div class="cmp-empty"><b>Comparaison impossible pour l'instant.</b><br>
+        Il faut d'abord entraîner les deux familles (avec les mêmes réglages) :
+        ${missing.map(k => `<br>• ${esc(FAM[k].label)} : pas encore entraîné`).join('')}<br>
+        ${missing.map(k => `<button class="btn btn-primary" data-go="${k}">Aller à « ${esc(FAM[k].label)} »</button>`).join('')}</div>`;
+      $$('#panel-compare [data-go]').forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', '#' + b.dataset.go); show(b.dataset.go); }));
+      return;
+    }
+    const all = [];
+    Object.keys(S).forEach(f => S[f].results.forEach(m => all.push({ ...m, fam: f })));
+    all.sort((a, b) => (b.val_score ?? -1e9) - (a.val_score ?? -1e9));
+    const best = f => all.find(m => m.fam === f);
+    const stat = f => {
+      const ms = all.filter(m => m.fam === f);
+      return { best: best(f), n: ms.length, meanTest: avg(ms.map(m => m.test_score).filter(v => v != null)),
+               meanTime: avg(ms.map(m => m.seconds)), totalTime: ms.reduce((s, m) => s + m.seconds, 0), overfit: ms.filter(m => m.overfit).length };
+    };
+    const st = { individual: stat('individual'), ensemble: stat('ensemble') };
+    const winner = (st.ensemble.best.val_score ?? -1e9) >= (st.individual.best.val_score ?? -1e9) ? 'ensemble' : 'individual';
+    const loser = winner === 'ensemble' ? 'individual' : 'ensemble';
+    const W = st[winner].best, L = st[loser].best;
+    const gapTest = (W.test_score ?? 0) - (L.test_score ?? 0);
+    const faster = st.individual.meanTime < st.ensemble.meanTime ? 'individual' : 'ensemble';
+    const ratio = Math.max(st.individual.meanTime, st.ensemble.meanTime) / Math.max(0.01, Math.min(st.individual.meanTime, st.ensemble.meanTime));
+
+    const famCard = f => `<div class="cmp-card ${f === winner ? 'win' : ''}">
+        <h3><span class="cmp-dot" style="background:${FAM[f].color}"></span>${esc(FAM[f].label)}${f === winner ? '<span class="ms-badge">Gagnant</span>' : ''}</h3>
+        <dl><dt>Meilleur modèle</dt><dd><b>${esc(st[f].best.name)}</b></dd>
+            <dt>Validation (R²)</dt><dd>${f3(st[f].best.val_score)}</dd>
+            <dt>Score test (R²)</dt><dd><b>${f3(st[f].best.test_score)}</b></dd>
+            <dt>Test EV</dt><dd>${st[f].best.test && st[f].best.test.ev != null ? f3(st[f].best.test.ev) : '—'}</dd>
+            <dt>Test MAE</dt><dd>${st[f].best.test && st[f].best.test.mae != null ? f3(st[f].best.test.mae) : '—'}</dd>
+            <dt>Test RMSE</dt><dd>${st[f].best.test && st[f].best.test.rmse != null ? f3(st[f].best.test.rmse) : '—'}</dd>
+            <dt>Durée moyenne / modèle</dt><dd>${st[f].meanTime.toFixed(1)} s</dd>
+            <dt>Durée totale</dt><dd>${st[f].totalTime.toFixed(1)} s</dd>
+            <dt>Sur-apprentissage</dt><dd>${st[f].overfit} modèle(s)</dd></dl></div>`;
+
+    const head = '<th>Test EV</th><th>Test MAE</th><th>Test RMSE</th>';
+    const cells = m => `<td>${m.test && m.test.ev != null ? f3(m.test.ev) : '—'}</td><td>${m.test && m.test.mae != null ? f3(m.test.mae) : '—'}</td><td>${m.test && m.test.rmse != null ? f3(m.test.rmse) : '—'}</td>`;
+    const rows = all.map((m, i) => `<tr class="${i === 0 ? 'best' : ''}">
+        <td>${i + 1}</td><td><b>${esc(m.label || m.name)}</b>${i === 0 ? '<span class="ms-badge">Meilleur global</span>' : ''}${m.overfit ? '<span class="ms-badge of">Sur-apprentissage</span>' : ''}</td>
+        <td><span class="cmp-dot" style="background:${FAM[m.fam].color}"></span>${esc(FAM[m.fam].label)}</td>
+        <td>${f3(m.val_score)}</td><td>${f3(m.train_score)}</td><td><b>${f3(m.test_score)}</b></td>${cells(m)}<td>${m.seconds} s</td></tr>`).join('');
+
+    const PARTS = {
+      individual: `<div class="cmp-fam">${famCard('individual')}</div>`,
+      ensemble: `<div class="cmp-fam">${famCard('ensemble')}</div>`,
+      ranking: `
+      <h3 class="ms-h3">Classement général (R² en validation temporelle)</h3>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>#</th><th>Modèle</th><th>Famille</th><th>Validation (R²)</th><th>Train (R²)</th><th>Test (R²)</th>${head}<th>Durée</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <p class="ms-note">Les deux familles sont comparées sur le même découpage chronologique. Pour une comparaison équitable, entraînez-les avec la même taille de fenêtre glissante.</p>`,
+      charts: `
+      <div class="ms-charts"><div class="ms-chart" id="cmp-bars"></div><div class="ms-chart" id="cmp-time"></div></div>`,
+      conclusion: `
+      <div class="cmp-verdict">
+        <p>🏆 <b>${esc(FAM[winner].label)}</b> l'emporte : <b>${esc(W.name)}</b> (${esc(MP.groups[winner].title)}) obtient ${score(W.val_score)} en validation et ${score(W.test_score)} sur le test,
+        contre ${score(L.val_score)} / ${score(L.test_score)} pour <b>${esc(L.name)}</b> (${esc(FAM[loser].label)}).
+        ${Math.abs(gapTest) < (clf ? 0.01 : 0.01) ? 'L\'écart sur le test est négligeable : le choix peut se faire sur la simplicité ou la rapidité.' : `Écart sur le test : ${diff(Math.abs(gapTest), 0)}${gapTest >= 0 ? ' en faveur du gagnant' : ' (le test favorise l\'autre famille)'}.`}</p>
+        <p>⏱️ ${esc(FAM[faster].label)} est ${ratio.toFixed(1)}× plus rapide en moyenne (${st[faster].meanTime.toFixed(1)} s contre ${st[faster === 'individual' ? 'ensemble' : 'individual'].meanTime.toFixed(1)} s par modèle).</p>
+        ${st[winner].overfit + st[loser].overfit ? `<p>⚠️ ${st.individual.overfit + st.ensemble.overfit} modèle(s) en sur-apprentissage (score train bien supérieur au test) : à relativiser.</p>` : ''}
+      </div>`
+    };
+    const ICO = {"individual": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>", "ensemble": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v18M12 8l-5 4M12 12l5-4M12 16l-4 3M12 16l4 3\"/></svg>", "ranking": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3\"/></svg>", "charts": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/></svg>", "conclusion": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z\"/><path d=\"M14 3v5h5M9 13h6M9 17h6\"/></svg>"};
+    const HINT = {"individual": "Meilleur modèle et scores", "ensemble": "Meilleur modèle et scores", "ranking": "Tous les modèles classés", "charts": "Validation vs test, score vs durée", "conclusion": "Verdict de la comparaison"};
+    box.innerHTML = '<div class="acc-list cmp-acc" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:1.1rem;max-width:none">' + Object.keys(CMP_SUBS).map(k => `<div class="acc-item" data-sub="${k}">
+      <button type="button" class="acc-head" aria-expanded="false"><span class="acc-ico">${ICO[k]}</span>
+        <span class="acc-text"><span class="acc-title">${CMP_SUBS[k]}</span><span class="acc-hint">${HINT[k]}</span></span><span class="acc-chev" aria-hidden="true">›</span></button>
+      <div class="acc-body" hidden>${PARTS[k]}</div></div>`).join('') + '</div>';
+    $$('#panel-compare .acc-item').forEach(item => item.querySelector('.acc-head').addEventListener('click', () => {
+      const open = !item.classList.contains('open');
+      item.classList.toggle('open', open);
+      item.querySelector('.acc-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+      item.querySelector('.acc-body').hidden = !open;
+      if (open && item.dataset.sub === 'charts') drawCharts();   // Plotly a besoin d'un conteneur visible
+    }));
+
+    function drawCharts() {
+    const names = all.map(m => m.label || m.name), col = all.map(m => FAM[m.fam].color);
+    Plotly.newPlot('cmp-bars', [
+      { type: 'bar', name: 'Validation', x: names, y: all.map(m => m.val_score), marker: { color: col, opacity: .45 } },
+      { type: 'bar', name: 'Test', x: names, y: all.map(m => m.test_score), marker: { color: col } }
+    ], Object.assign(PLOT(), { barmode: 'group', title: { text: `${S.individual.metric} : Validation (clair) vs Test (foncé)`, font: { size: 14 } }, yaxis: { rangemode: 'tozero' }, showlegend: false }), PCFG);
+    Plotly.newPlot('cmp-time', Object.keys(FAM).map(f => {
+      const ms = all.filter(m => m.fam === f);
+      return { type: 'scatter', mode: 'markers+text', name: FAM[f].label, x: ms.map(m => m.seconds), y: ms.map(m => m.test_score), text: ms.map(m => m.name),
+               textposition: 'top center', marker: { size: 13, color: FAM[f].color } };
+    }), Object.assign(PLOT(), { title: { text: 'Score test vs durée d\'entraînement', font: { size: 14 } }, xaxis: { title: 'Durée (s)' }, yaxis: { title: S.individual.metric }, legend: { orientation: 'h', y: -0.2 } }), PCFG);
+    }
+  }
+
+  /* ---------- détection d'anomalies : évaluation (matrice de confusion, TPR / TNR, frontières de décision) ---------- */
+  let aeRes = null, aeBuilt = false;
+  const AE_COL = { normal: '#3b82f6', anomaly: '#ef4444' };
+  const AE_COLS = [
+    ['tp', 'TP', 'hi'], ['fp', 'FP', 'lo'], ['tn', 'TN', 'hi'], ['fn', 'FN', 'lo'],
+    ['tpr', 'Rappel (TPR)', 'hi'], ['tnr', 'TNR', 'hi'], ['precision', 'Précision', 'hi'], ['f1', 'F1', 'hi'], ['auc', 'AUC', 'hi'], ['acc', 'Exactitude', 'hi']
+  ];
+
+  function buildAnomEval() {
+    if (aeBuilt) return;
+    aeBuilt = true;
+    $('#panel-anomeval').innerHTML = `
+      <p class="ms-note" style="margin-top:0">Les jeux de données n'ont pas d'étiquettes « anomalie » : pour compter TP, FP, TN et FN,
+        on <b>injecte des anomalies connues</b> (décalage de 3,5 à 6 écarts-types sur la moitié des variables) dans 5 % des lignes,
+        puis on regarde lesquelles chaque modèle retrouve. Anomalie = classe positive ; le taux de contamination des modèles est égal au taux injecté.
+        Les anomalies naturelles du jeu de données comptent comme « normales ».</p>
+      <div class="ms-actions" style="margin-bottom:1.2rem;background:var(--bg-input);padding:.9rem 1.1rem;border-radius:14px;border:1px solid var(--border-subtle)">
+        <button class="btn btn-primary" id="ae-run">Lancer l'évaluation (4 modèles)</button>
+        <span id="ae-msg" style="color:var(--text-muted);font-size:.85rem"></span>
+      </div>
+      <div class="ms-res" id="ae-res" style="display:none"></div>`;
+    $('#ae-run').addEventListener('click', runAnomEval);
+    loadSavedAnomEval();
+  }
+
+  async function loadSavedAnomEval() {
+    const msg = $('#ae-msg');
+    msg.textContent = 'Lecture des résultats enregistrés…';
+    try {
+      const j = await (await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/eval/saved`)).json();
+      if (j.status === 'ok' && j.result) {
+        aeRes = j.result;
+        renderAnomEval(aeRes);
+        msg.textContent = `Dernière évaluation enregistrée le ${String(aeRes.created_at || '').replace('T', ' à ')}.`;
+      } else {
+        msg.textContent = 'Aucune évaluation enregistrée : cliquez sur « Lancer l\'évaluation ».';
+      }
+    } catch (e) {
+      msg.textContent = 'Prêt à lancer l\'évaluation.';
+    }
+  }
+
+  async function runAnomEval() {
+    const btn = $('#ae-run'), msg = $('#ae-msg');
+    btn.disabled = true; msg.textContent = 'Démarrage…';
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/eval/run`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+      const j = await r.json();
+      if (j.status !== 'started') throw new Error(j.message || 'Échec du lancement');
+      for (;;) {
+        await sleep(800);
+        const s = await (await fetch(`/api/model/${encodeURIComponent(ds)}/status/${j.job_id}`)).json();
+        if (s.status === 'running') { msg.textContent = `Évaluation ${Math.min(s.done + 1, s.total)}/${s.total}${s.current ? ' · ' + s.current : ''} (${s.elapsed} s)…`; continue; }
+        if (s.status === 'error') throw new Error(s.message || 'Erreur');
+        aeRes = s.result; break;
+      }
+      msg.textContent = `✓ Évaluation terminée en ${aeRes.seconds} s (résultat enregistré en base ; relancer sans changement de données le relit directement).`;
+      renderAnomEval(aeRes);
+    } catch (e) {
+      msg.innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderAnomEval(res, sel = '#ae-res', pfx = 'ae') {
+    const box = $(sel);
+    box.style.display = '';
+    res.models.forEach(m => {                                    // métriques dérivées de TP / FP / TN / FN
+      if (!m.metrics) return;
+      const { tp, fp, tn, fn } = m.metrics, d = (a, b) => b ? a / b : null;
+      m.metrics.precision = d(tp, tp + fp);
+      m.metrics.f1 = d(2 * tp, 2 * tp + fp + fn);
+      m.metrics.acc = d(tp + tn, tp + tn + fp + fn);
+    });
+    const ok = res.models.filter(m => !m.error);
+    const errs = res.models.filter(m => m.error);
+    const fmt = (k, v) => v == null ? '—' : (['tp', 'fp', 'tn', 'fn'].includes(k) ? String(v) : Number(v).toFixed(3));
+    const best = {};
+    AE_COLS.forEach(([k, , dir]) => {
+      const vals = ok.map(m => m.metrics[k]).filter(v => v != null);
+      best[k] = vals.length ? (dir === 'hi' ? Math.max(...vals) : Math.min(...vals)) : null;
+    });
+    const pv = res.pca_var || [];
+    const info = [
+      `<b>${res.n_samples.toLocaleString('fr-FR')}</b> lignes · <b>${res.n_features}</b> variables`,
+      `Anomalies injectées : <b>${res.n_injected}</b> (${(res.rate * 100).toFixed(1)} %)`,
+      `Frontières tracées sur les 2 premières composantes (ACP) : ${pv.map(v => (v * 100).toFixed(1) + ' %').join(' + ')} de la variance`
+    ];
+    box.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.84rem;color:var(--text-secondary);margin-bottom:.9rem">${info.map(x => `<span>${x}</span>`).join('')}</div>
+      <h3 class="ms-h3">TP · FP · TN · FN · rappel · précision · F1</h3>
+      <div style="overflow-x:auto"><table class="ms-table"><thead><tr><th>Modèle</th>${AE_COLS.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead>
+        <tbody>${ok.map(m => `<tr><td><b>${esc(m.name)}</b></td>${AE_COLS.map(([k]) => {
+          const v = m.metrics[k];
+          return `<td class="${v != null && v === best[k] ? 'sx-best' : ''}">${fmt(k, v)}</td>`;
+        }).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="ms-note" style="margin-top:.3rem">Vert : meilleure valeur de la colonne (plus petit pour FP et FN ; plus grand pour les autres).
+        <b>TPR</b> = TP / (TP + FN) : part des anomalies retrouvées. <b>TNR</b> = TN / (TN + FP) : part des points normaux correctement laissés tranquilles. <b>Précision</b> = TP / (TP + FP) : part des alertes qui sont de vraies anomalies. <b>F1</b> : compromis entre rappel et précision. <b>AUC</b> : aire sous la courbe ROC, qualité du classement des scores indépendamment du seuil (1 = parfait, 0,5 = hasard).</p>
+      ${errs.length ? `<p style="margin:.6rem 0;padding:.5rem .8rem;border-radius:10px;background:rgba(245,158,11,.12);color:#b45309;font-size:.82rem">${errs.map(m => esc(m.name) + ' : ' + esc(m.error)).join('<br>')}</p>` : ''}
+      <h3 class="ms-h3" style="margin-top:1.5rem">Matrices de confusion</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem">
+        ${ok.map(m => `<div class="ae-plot" id="${pfx}-cm-${esc(m.id)}" style="height:300px"></div>`).join('')}
+      </div>
+      <h3 class="ms-h3" style="margin-top:1.5rem">Frontières de décision</h3>
+      <p class="ms-note" style="margin-top:0">Chaque modèle est ré-ajusté sur le plan des 2 premières composantes principales ; le trait noir est la frontière
+        (à l'intérieur : normal ; à l'extérieur : anomalie). Couleur d'un point = vérité (bleu : normal, rouge : anomalie injectée) ; point cerclé de noir = mal classé.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:1rem">
+        ${ok.map(m => `<div class="ae-plot" id="${pfx}-db-${esc(m.id)}" style="height:380px"></div>`).join('')}
+      </div>`;
+
+    ok.forEach(m => {
+      const c = m.confusion;                                   // [[TN, FP], [FN, TP]]
+      Plotly.newPlot(`${pfx}-cm-${m.id}`, [{
+        type: 'heatmap', z: c, x: ['Prédit normal', 'Prédit anomalie'], y: ['Réel normal', 'Réel anomalie'], showscale: false,
+        colorscale: [[0, '#eff6ff'], [1, '#2563eb']], hoverinfo: 'skip',
+        text: [['TN', 'FP'], ['FN', 'TP']].map((r, i) => r.map((t, j) => `${t}<br><b>${c[i][j]}</b>`)),
+        texttemplate: '%{text}', textfont: { size: 15 }
+      }], Object.assign(PLOT(), { title: { text: m.name, font: { size: 14 } }, yaxis: { autorange: 'reversed' }, margin: { t: 40, r: 20, b: 40, l: 100 } }), PCFG);
+
+      const bd = res.boundary, z = m.boundary.z, pred = m.boundary.pred;
+      const zmax = Math.max(1e-9, ...z.flat().map(Math.abs));
+      const wrong = bd.true.map((t, i) => t !== pred[i]);
+      const pt = (flag, mask) => { const ix = bd.true.map((t, i) => i).filter(i => bd.true[i] === flag && mask(i)); return { x: ix.map(i => bd.x[i]), y: ix.map(i => bd.y[i]) }; };
+      const mk = (name, flag, mis) => Object.assign({ type: 'scattergl', mode: 'markers', name, showlegend: !mis,
+        marker: { size: mis ? 7 : 5, color: flag ? AE_COL.anomaly : AE_COL.normal, opacity: mis ? 1 : 0.65,
+                  line: mis ? { color: '#000', width: 1.5 } : { width: 0 } } }, pt(flag, i => wrong[i] === mis));
+      Plotly.newPlot(`${pfx}-db-${m.id}`, [
+        { type: 'heatmap', x: bd.xs, y: bd.ys, z, zmin: -zmax, zmax: zmax, showscale: false, hoverinfo: 'skip', opacity: 0.45,
+          colorscale: [[0, '#fecaca'], [0.5, '#ffffff'], [1, '#bfdbfe']] },
+        { type: 'contour', x: bd.xs, y: bd.ys, z, showscale: false, hoverinfo: 'skip', contours: { start: 0, end: 0, size: 1, coloring: 'none' },
+          line: { color: '#111827', width: 2 }, name: 'Frontière', showlegend: false },
+        mk('Normal', false, false), mk('Anomalie injectée', true, false), mk('Mal classé (normal)', false, true), mk('Mal classé (anomalie)', true, true)
+      ].map((t, i) => (i >= 4 ? Object.assign(t, { showlegend: false }) : t)),
+      Object.assign(PLOT(), { title: { text: `${m.name} — frontière de décision`, font: { size: 14 } },
+        xaxis: { title: `Composante 1 (${((res.pca_var || [])[0] * 100 || 0).toFixed(0)} %)`, range: [bd.xs[0], bd.xs[bd.xs.length - 1]], zeroline: false },
+        yaxis: { title: `Composante 2 (${((res.pca_var || [])[1] * 100 || 0).toFixed(0)} %)`, range: [bd.ys[0], bd.ys[bd.ys.length - 1]], zeroline: false },
+        legend: { orientation: 'h', y: -0.25 } }), PCFG);
+    });
+  }
+
+  /* ---------- détection d'anomalies : consensus (4 modèles) ---------- */
+  let anomConsensusRes = null, anomConsensusBuilt = false;
+
+  function buildConsensus() {
+    if (anomConsensusBuilt) return;
+    anomConsensusBuilt = true;
+    $('#panel-consensus').innerHTML = `
+      <p class="ms-note" style="margin-top:0">Consensus unanime et vote croisé entre les 4 algorithmes complémentaires :
+        <b>Isolation Forest</b> (arbres aléatoires), <b>One-Class SVM</b> (séparation frontière), <b>Local Outlier Factor</b> (densité de voisinage), et <b>Elliptic Envelope</b> (covariance gaussienne).</p>
+      <div class="ms-actions" style="margin-bottom:1.2rem;background:var(--bg-input);padding:.9rem 1.1rem;border-radius:14px;border:1px solid var(--border-subtle)">
+        <span style="font-size:.85rem;font-weight:700">🤖 Contamination choisie automatiquement par chaque modèle</span>
+        <button class="btn btn-primary" id="cons-run">Lancer le consensus (4 modèles)</button>
+        <span id="cons-msg" style="color:var(--text-muted);font-size:.85rem"></span>
+      </div>
+      <div class="ms-res" id="cons-res" style="display:none"></div>`;
+
+    $('#cons-run').addEventListener('click', runConsensusBenchmark);
+    loadSavedConsensus();
+  }
+
+  async function loadSavedConsensus() {
+    const msg = $('#cons-msg');
+    msg.textContent = 'Lecture des résultats enregistrés…';
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/consensus/saved`);
+      const j = await r.json();
+      if (j.status === 'ok' && j.result) {
+        anomConsensusRes = j.result;
+        renderConsensusResult(anomConsensusRes);
+        msg.textContent = `Dernier consensus enregistré le ${String(anomConsensusRes.created_at || '').replace('T', ' à ')}.`;
+      } else {
+        msg.textContent = 'Aucun consensus enregistré : cliquez sur « Lancer le consensus » ci-dessus.';
+      }
+    } catch (e) {
+      msg.textContent = 'Prêt à lancer le consensus.';
+    }
+  }
+
+  async function runConsensusBenchmark() {
+    const btn = $('#cons-run'), msg = $('#cons-msg');
+    btn.disabled = true; msg.textContent = 'Démarrage du benchmark consensus…';
+    const contVal = 'auto';
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(ds)}/anomaly/consensus/run`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contamination: contVal, refresh: true })
+      });
+      const j = await r.json();
+      if (j.status !== 'started') throw new Error(j.message || 'Échec du lancement');
+      for (;;) {
+        await sleep(800);
+        const s = await (await fetch(`/api/model/${encodeURIComponent(ds)}/status/${j.job_id}`)).json();
+        if (s.status === 'running') {
+          msg.textContent = `Calcul consensus ${s.done}/${s.total}${s.current ? ' · ' + s.current : ''} (${s.elapsed} s)…`;
+          continue;
+        }
+        if (s.status === 'error') throw new Error(s.message || 'Erreur');
+        anomConsensusRes = s.result; break;
+      }
+      msg.textContent = `✓ Consensus terminé en ${anomConsensusRes.total_seconds || ''} s.`;
+      renderConsensusResult(anomConsensusRes);
+    } catch (e) {
+      msg.innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderConsensusResult(res) {
+    const box = $('#cons-res');
+    box.style.display = '';
+
+    const cardsHtml = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1.4rem">
+        <div style="background:var(--bg-card);border:2px solid #ef4444;border-radius:14px;padding:1.1rem;box-shadow:var(--shadow-card)">
+          <small style="color:var(--text-muted);font-size:.75rem">🏆 Anomalies unanimes (4/4 modèles)</small>
+          <b style="display:block;font-size:1.65rem;color:#ef4444;margin:.25rem 0">${res.votes.unanimous.toLocaleString('fr-FR')} points</b>
+          <span style="font-size:.82rem;color:var(--text-secondary)">Certitude maximale (${res.votes.unanimous_pct} % du dataset)</span>
+        </div>
+        <div style="background:var(--bg-card);border:1.5px solid #f59e0b;border-radius:14px;padding:1.1rem;box-shadow:var(--shadow-card)">
+          <small style="color:var(--text-muted);font-size:.75rem">🤝 Consensus majoritaire (≥ 2 modèles)</small>
+          <b style="display:block;font-size:1.45rem;color:#f59e0b;margin:.25rem 0">${res.votes.majority.toLocaleString('fr-FR')} points</b>
+          <span style="font-size:.82rem;color:var(--text-secondary)">Accord d'au moins 2 modèles (${res.votes.majority_pct} %)</span>
+        </div>
+        <div style="background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:14px;padding:1.1rem;box-shadow:var(--shadow-card)">
+          <small style="color:var(--text-muted);font-size:.75rem">🎯 Algorithmes en compétition</small>
+          <b style="display:block;font-size:1.35rem;margin:.25rem 0">4 modèles</b>
+          <span style="font-size:.82rem;color:var(--text-secondary)">Isolation Forest, LOF, OCSVM, Elliptic Env</span>
+        </div>
+      </div>
+    `;
+
+    const modelRows = res.model_stats.map(m => `<tr>
+      <td><b>${esc(m.name)}</b></td>
+      <td style="font-size:.78rem;color:var(--text-secondary)">${esc(m.desc)}</td>
+      <td><b style="color:#ef4444">${m.n_anomalies.toLocaleString('fr-FR')}</b></td>
+      <td>${m.anomaly_pct} %</td>
+      <td><span style="color:#ef4444;font-weight:700">${m.mean_score} / 100</span></td>
+      <td>${m.seconds} s</td>
+    </tr>`).join('');
+
+    const concModels = res.model_stats.map(m => m.id);
+    const concNames = { iforest: 'Isolation Forest', ocsvm: 'One-Class SVM', lof: 'LOF', ee: 'Elliptic Envelope' };
+    const concHead = concModels.map(k => `<th>${esc(concNames[k] || k)}</th>`).join('');
+    const concRows = concModels.map(k1 => `<tr>
+      <td><b>${esc(concNames[k1] || k1)}</b></td>
+      ${concModels.map(k2 => {
+        const val = (res.concordance[k1] || {})[k2];
+        const isDiag = k1 === k2;
+        const color = isDiag ? 'color:var(--text-muted)' : (val > 40 ? 'color:#10b981;font-weight:700' : (val > 15 ? 'color:#f59e0b' : 'color:#94a3b8'));
+        return `<td style="${color}">${val != null ? val + ' %' : '—'}</td>`;
+      }).join('')}
+    </tr>`).join('');
+
+    const topRows = (res.top_anomalies || []).map(a => `<tr>
+      <td>#${a.idx}</td>
+      ${res.timeline.has_time === false ? '' : `<td><b>${esc(a.date)}</b></td>`}
+      <td>${f3(a.target_val)}</td>
+      <td><span class="ms-badge" style="background:${a.votes === 4 ? 'rgba(239,68,68,.18);color:#dc2626' : (a.votes === 3 ? 'rgba(245,158,11,.18);color:#d97706' : 'rgba(59,130,246,.18);color:#2563eb')}">${a.votes} / 4 modèles</span></td>
+      <td><span style="color:#ef4444;font-weight:700">${a.score} / 100</span></td>
+      <td>${a.agreeing_models.map(m => `<span style="font-size:.72rem;padding:.15rem .45rem;border-radius:6px;background:var(--bg-card);border:1px solid var(--border-subtle);margin-right:.25rem">${esc(m)}</span>`).join('')}</td>
+      <td style="font-size:.78rem;color:var(--text-secondary)">${a.deviations.map(d => `<span style="display:inline-block;padding:.1rem .4rem;border-radius:6px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);margin-right:.3rem">${esc(d)}</span>`).join('')}</td>
+    </tr>`).join('');
+
+    box.innerHTML = `
+      ${cardsHtml}
+      ${res.auto ? autoTable(res.model_stats, null) + '<div style="height:1.2rem"></div>' : ''}
+      <h3 class="ms-h3">1. Tableau comparatif des 4 algorithmes</h3>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>Modèle</th><th>Principe de détection</th><th>Anomalies détectées</th><th>Taux (%)</th><th>Score moyen</th><th>Durée</th></tr></thead>
+        <tbody>${modelRows}</tbody>
+      </table></div>
+
+      <h3 class="ms-h3" style="margin-top:1.8rem">2. Matrice d'accord et de concordance inter-modèles (Indice Jaccard %)</h3>
+      <p style="color:var(--text-secondary);font-size:.84rem;margin:0 0 .8rem">Pourcentage d'anomalies communes détectées simultanément entre chaque paire d'algorithmes.</p>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>Modèle</th>${concHead}</tr></thead>
+        <tbody>${concRows}</tbody>
+      </table></div>
+
+      <h3 class="ms-h3" style="margin-top:1.8rem">3. Répartition des votes de consensus & Distribution</h3>
+      <div class="ms-charts">
+        <div class="ms-chart" id="cons-chart-votes"></div>
+        <div class="ms-chart" id="cons-chart-overlay" style="min-height:360px"></div>
+      </div>
+
+      <h3 class="ms-h3" style="margin-top:1.8rem">4. Top 20 des anomalies les plus consensuelles (Classées par accord unanime)</h3>
+      <div style="overflow-x:auto"><table class="ms-table">
+        <thead><tr><th>Index</th>${res.timeline.has_time === false ? '' : '<th>Date / Horodatage</th>'}<th>Valeur (${esc(res.target)})</th><th>Consensus</th><th>Score moyen</th><th>Modèles d'accord</th><th>Facteurs atypiques dominants</th></tr></thead>
+        <tbody>${topRows}</tbody>
+      </table></div>
+    `;
+
+    drawConsensusCharts(res);
+  }
+
+  function drawConsensusCharts(res) {
+    const dist = res.votes.distribution;
+    const voteLabels = ['0 modèle (Normal)', '1 modèle (Isolé)', '2 modèles (Consensus modéré)', '3 modèles (Consensus fort)', '4 modèles (Unanime 100%)'];
+    const voteColors = ['#10b981', '#60a5fa', '#f59e0b', '#fb923c', '#ef4444'];
+
+    Plotly.newPlot('cons-chart-votes', [
+      {
+        type: 'bar',
+        x: voteLabels,
+        y: dist,
+        marker: { color: voteColors }
+      }
+    ], Object.assign(PLOT(), {
+      title: { text: "Répartition des observations par nombre de votes d'anomalie", font: { size: 14 } },
+      xaxis: { tickangle: -20, automargin: true },
+      yaxis: { title: "Nombre d'observations" }
+    }), PCFG);
+
+    const tl = res.timeline;
+    const ts = tl.has_time !== false && !tl.pca;                    // false : pas une série temporelle -> projection ACP
+    const PX = ts ? tl.dates : tl.pca.x, PY = ts ? tl.values : tl.pca.y;
+    const traces = [];
+
+    const pointsByVote = { 0: { x: [], y: [] }, 1: { x: [], y: [] }, 2: { x: [], y: [] }, 3: { x: [], y: [] }, 4: { x: [], y: [] } };
+    for (let i = 0; i < tl.dates.length; i++) {
+      const v = tl.votes[i];
+      if (pointsByVote[v]) {
+        pointsByVote[v].x.push(PX[i]);
+        pointsByVote[v].y.push(PY[i]);
+      }
+    }
+
+    traces.push({
+      type: ts ? 'scatter' : 'scattergl', mode: ts ? 'lines' : 'markers', name: ts ? 'Série temporelle normale' : 'Observations',
+      x: PX, y: PY,
+      ...(ts ? { line: { color: '#94a3b8', width: 1.2 } } : { marker: { size: 4, color: '#94a3b8', opacity: 0.5 } })
+    });
+
+    if (pointsByVote[4].x.length) {
+      traces.push({
+        type: 'scatter', mode: 'markers', name: '4/4 Unanime (Certitude max)',
+        x: pointsByVote[4].x, y: pointsByVote[4].y,
+        marker: { size: 11, color: '#ef4444', symbol: 'star', line: { color: '#ffffff', width: 1.5 } }
+      });
+    }
+    if (pointsByVote[3].x.length) {
+      traces.push({
+        type: 'scatter', mode: 'markers', name: '3/4 Consensus fort',
+        x: pointsByVote[3].x, y: pointsByVote[3].y,
+        marker: { size: 8, color: '#f97316', symbol: 'diamond' }
+      });
+    }
+    if (pointsByVote[2].x.length) {
+      traces.push({
+        type: 'scatter', mode: 'markers', name: '2/4 Consensus modéré',
+        x: pointsByVote[2].x, y: pointsByVote[2].y,
+        marker: { size: 6, color: '#f59e0b', symbol: 'circle' }
+      });
+    }
+
+    Plotly.newPlot('cons-chart-overlay', traces, Object.assign(PLOT(), {
+      title: { text: ts ? `Superposition temporelle du consensus — Cible : ${esc(tl.target)}` : 'Consensus sur la projection ACP', font: { size: 14 } },
+      xaxis: ts ? { title: 'Temps / Horodatage', tickangle: -25, automargin: true }
+                : { title: `Composante 1 (${(((tl.pca.var || [])[0] || 0) * 100).toFixed(0)} %)`, zeroline: false },
+      yaxis: ts ? { title: `Cible : ${esc(tl.target)}` }
+                : { title: `Composante 2 (${(((tl.pca.var || [])[1] || 0) * 100).toFixed(0)} %)`, zeroline: false },
+      legend: { orientation: 'h', y: -0.28 }
+    }), PCFG);
+  }
+
+  /* ---------- comparaison des stratégies : one-step · récursif · one-shot, modèle par modèle ---------- */
+  let sxRes = null, sxBuilt = false, sxTab = null, sxModels = [], sxHoriz = [];
+  const SX_COL = { one_step: '#8b5cf6', recursive: '#f59e0b', oneshot: '#10b981', naive: '#94a3b8' };
+  const SX_NAME = { one_step: 'One-step', recursive: 'Récursif', oneshot: 'One-shot' };
+  const SX_METRIC = { rmse: 'RMSE', mae: 'MAE', r2: 'R²', ev: 'EV (variance expliquée)', mape: 'MAPE (%)' };
+  const SX_ALL_H = [3, 6, 12, 24];
+  const SX_PALETTE = ['#0284c7', '#e11d48', '#7c3aed', '#059669', '#d97706', '#0891b2', '#be185d', '#4f46e5'];
+  const PREP = MP.prep || { windows: [3, 6, 9, 12, 24], strategies: ['one_step', 'recursive', 'oneshot'], horizons: SX_ALL_H };
+  const PREP_URL = {{ url_for('view_phase_detail', dataset_name=active_dataset, phase_name='forecast_prep') | tojson }};
+  const sxStrats = () => (PREP.strategies && PREP.strategies.length ? PREP.strategies : ['one_step', 'recursive', 'oneshot']);
+  const sxMulti = () => sxStrats().filter(s => s !== 'one_step');
+  const sxUsable = () => Object.values(MP.groups).flatMap(g => g.models);
+
+  function buildStratCompare() {
+    if (sxBuilt) return;
+    sxBuilt = true;
+    const usable = sxUsable().filter(m => m.available);
+    const hs = (PREP.horizons || []).filter(h => SX_ALL_H.includes(h));
+    sxHoriz = hs.length ? hs : SX_ALL_H.slice();
+    const fast = ['tree', 'knn'].filter(id => usable.some(m => m.id === id));
+    sxModels = fast.length ? fast : usable.slice(0, 2).map(m => m.id);
+    const names = sxStrats().map(s => SX_NAME[s]).join(' · ');
+    $('#panel-stratcmp').innerHTML = `
+      <p class="ms-note" style="margin-top:0">Comparez la <b>performance des modèles</b> selon la stratégie de prévision :
+        <b>one-step</b>, <b>multi-pas récursif</b> et <b>multi-pas one-shot</b>. Chaque modèle est entraîné sur le passé et évalué
+        chronologiquement (anti-fuite) sur les mêmes origines du jeu de test, pour chaque horizon.</p>
+      <p class="ms-note" style="margin-top:.2rem">Stratégies et horizons choisis à l'étape Forecasting Prep : <b>${names}</b>
+        ${sxMulti().length ? ' · H = ' + sxHoriz.join(', ') : ''} — <a href="${PREP_URL}">modifier</a>.</p>
+      <div class="sx-box" id="sx-controls"></div>
+      <div class="ms-res" id="sx-res" style="display:none"></div>`;
+    renderSxControls();
+    loadSavedStratCompare();
+  }
+
+  function renderSxControls() {
+    const wins = (PREP.windows || []).filter(w => w >= 2 && w <= 50);
+    const cur = parseInt(($('#sx-win') || {}).value, 10);
+    const wDef = wins.includes(cur) ? cur : (wins.includes(12) ? 12 : (wins[0] || MP.window_size || 5));
+    const models = sxUsable();
+    const multi = sxMulti().length > 0;
+    $('#sx-controls').innerHTML = `
+      <div class="sx-row"><b>Modèles</b><span id="sx-models" style="display:contents">${models.map(m => `
+        <label class="sx-chip ${sxModels.includes(m.id) ? 'on' : ''} ${m.available ? '' : 'na'}" title="${m.available ? esc(m.desc) : esc('Indisponible : ' + (m.pip || m.lib || ''))}">
+          <input type="checkbox" data-m="${esc(m.id)}" ${sxModels.includes(m.id) ? 'checked' : ''} ${m.available ? '' : 'disabled'}>${esc(m.name)}</label>`).join('')}</span></div>
+      <div class="sx-row"><b>Fenêtre W</b>
+        <select id="sx-win" style="padding:.35rem .6rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-main);font-size:.85rem">
+          ${(wins.length ? wins : [wDef]).map(w => `<option value="${w}" ${w === wDef ? 'selected' : ''}>W = ${w}</option>`).join('')}</select>
+        ${multi ? `<b style="margin-left:1rem;min-width:0">Horizons</b><span id="sx-hz" style="display:contents">${SX_ALL_H.map(h => `
+          <button type="button" class="sx-chip ${sxHoriz.includes(h) ? 'on' : ''}" data-h="${h}">H = ${h}</button>`).join('')}</span>` : ''}</div>
+      <div class="sx-row">
+        <button class="btn btn-primary" id="sx-run">Lancer la comparaison</button>
+        <span id="sx-msg" style="color:var(--text-muted);font-size:.85rem"></span></div>
+      <p class="ms-note" style="margin:0">SVR et modèles d'ensemble sont plus lents : avec ${multi ? 'plusieurs horizons' : 'un horizon'}, comptez quelques minutes sur un grand jeu de données.</p>`;
+    $$('#sx-models input').forEach(cb => cb.addEventListener('change', () => {
+      sxModels = $$('#sx-models input:checked').map(i => i.dataset.m);
+      cb.closest('.sx-chip').classList.toggle('on', cb.checked);
+    }));
+    $$('#sx-hz button').forEach(b => b.addEventListener('click', () => {
+      const h = +b.dataset.h;
+      if (sxHoriz.includes(h) && sxHoriz.length === 1) return;
+      sxHoriz = sxHoriz.includes(h) ? sxHoriz.filter(x => x !== h) : sxHoriz.concat(h).sort((a, c) => a - c);
+      b.classList.toggle('on', sxHoriz.includes(h));
+    }));
+    $('#sx-run').addEventListener('click', runStratCompare);
+  }
+
+  async function loadSavedStratCompare() {
+    const msg = $('#sx-msg');
+    msg.textContent = 'Lecture des résultats enregistrés…';
+    try {
+      const j = await (await fetch(`/api/model/${encodeURIComponent(ds)}/strategy-compare/saved`)).json();
+      if (j.status === 'ok' && j.result) {
+        sxRes = j.result;
+        sxModels = sxRes.models.map(m => m.id).filter(id => sxUsable().some(m => m.id === id && m.available));
+        sxHoriz = sxRes.horizons.slice();
+        renderSxControls();
+        const sel = $('#sx-win'); if (sel && [...sel.options].some(o => +o.value === sxRes.window_size)) sel.value = sxRes.window_size;
+        renderStratCompare(sxRes);
+        $('#sx-msg').textContent = `Derniers résultats enregistrés le ${String(sxRes.created_at || '').replace('T', ' à ')}.`;
+      } else {
+        msg.textContent = 'Aucune comparaison enregistrée : choisissez les modèles puis lancez.';
+      }
+    } catch (e) {
+      msg.textContent = 'Prêt à lancer la comparaison.';
+    }
+  }
+
+  async function runStratCompare() {
+    const btn = $('#sx-run'), msg = $('#sx-msg');
+    const models = $$('#sx-models input:checked').map(i => i.dataset.m);
+    if (!models.length) { msg.innerHTML = '<span style="color:#dc2626">Choisissez au moins un modèle.</span>'; return; }
+    btn.disabled = true; msg.textContent = 'Démarrage…';
+    const body = { models, horizons: sxMulti().length ? sxHoriz : [3], window_size: parseInt($('#sx-win').value, 10) || 12 };
+    try {
+      const r = await fetch(`/api/model/${encodeURIComponent(ds)}/strategy-compare/run`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (j.status !== 'started') throw new Error(j.message || 'Échec du lancement');
+      for (;;) {
+        await sleep(900);
+        const s = await (await fetch(`/api/model/${encodeURIComponent(ds)}/status/${j.job_id}`)).json();
+        if (s.status === 'running') { msg.textContent = `Étape ${Math.min(s.done + 1, s.total)}/${s.total}${s.current ? ' · ' + s.current : ''} (${s.elapsed} s)…`; continue; }
+        if (s.status === 'error') throw new Error(s.message || 'Erreur');
+        sxRes = s.result; break;
+      }
+      const nDb = sxRes.n_from_db || 0, nTr = sxRes.n_trained || 0;
+      msg.textContent = `✓ Terminé en ${sxRes.seconds} s — ${nDb} résultat${nDb > 1 ? 's' : ''} lu${nDb > 1 ? 's' : ''} dans la base, ${nTr} calculé${nTr > 1 ? 's' : ''} (entraînement).`;
+      renderStratCompare(sxRes);
+    } catch (e) {
+      msg.innerHTML = `<span style="color:#dc2626">${esc(e.message)}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* valeur d'une cellule : st = one_step | recursive | oneshot | naive ; scope = mean (h = 1…H) | at_h (au pas H) */
+  function sxVal(res, mid, H, st, scope, metric) {
+    const row = res.rows[mid];
+    if (!row) return null;
+    if (st === 'one_step') return row.one_step ? row.one_step[metric] : null;
+    const cell = row.by_h[String(H)];
+    if (!cell || cell.error || !cell[st]) return null;
+    const v = cell[st][scope][metric];
+    return v == null ? null : v;
+  }
+
+  function renderStratCompare(res) {
+    const box = $('#sx-res');
+    box.style.display = '';
+    const multi = sxMulti();
+    const hs = multi.length ? res.horizons : [];
+    if (!hs.includes(sxTab)) sxTab = hs[0] || null;
+    const info = [
+      `Cible <b>${esc(res.target)}</b> · fenêtre W = <b>${res.window_size}</b>`,
+      `Entraînement : <b>${res.n_train}</b> lignes · test : <b>${res.n_test}</b> lignes`,
+      `<b>${res.models.length}</b> modèle${res.models.length > 1 ? 's' : ''} · horizons ${res.horizons.map(h => 'H = ' + h).join(', ')}`
+    ];
+    box.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.84rem;color:var(--text-secondary);margin-bottom:.9rem">${info.map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="sx-row" style="margin-bottom:.4rem">
+        <label style="display:flex;align-items:center;gap:.4rem;font-weight:600">Métrique
+          <select id="sx-metric" style="padding:.3rem .5rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-main)">
+            ${Object.keys(SX_METRIC).map(k => `<option value="${k}" ${k === 'rmse' ? 'selected' : ''}>${SX_METRIC[k]}</option>`).join('')}</select></label>
+        ${hs.length ? `<label style="display:flex;align-items:center;gap:.4rem;font-weight:600">Erreur
+          <select id="sx-scope" style="padding:.3rem .5rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-main)">
+            <option value="mean" selected>moyenne sur les pas h = 1…H</option><option value="at_h">au pas H uniquement</option></select></label>` : ''}
+      </div>
+      <div id="sx-body"></div>`;
+    $('#sx-metric').addEventListener('change', drawSx);
+    const sc = $('#sx-scope'); if (sc) sc.addEventListener('change', drawSx);
+    drawSx();
+  }
+
+  function drawSx() {
+    const res = sxRes; if (!res) return;
+    const mt = $('#sx-metric').value, scEl = $('#sx-scope'), scope = scEl ? scEl.value : 'mean';
+    const lower = mt !== 'r2' && mt !== 'ev';
+    const better = (a, b) => a != null && (b == null || (lower ? a < b : a > b));
+    const fm = v => v == null ? '—' : (mt === 'mape' ? Number(v).toFixed(2) + ' %' : f3(v));
+    const multi = sxMulti(), showOne = sxStrats().includes('one_step');
+    const hs = multi.length ? res.horizons : [];
+    const mids = res.models.map(m => m.id);
+    const bestOf = (H, st) => mids.reduce((b, m) => { const v = sxVal(res, m, H, st, scope, mt); return better(v, b) ? v : b; }, null);
+
+    /* --- tableau --- */
+    const colsH = h => multi.length + 1;                       /* stratégies multi-pas + persistance */
+    const head1 = `<tr><th rowspan="2">Modèle</th>${showOne ? '<th rowspan="2" class="sx-g">One-step<br><small style="font-weight:500;text-transform:none">h = 1</small></th>' : ''}`
+      + hs.map(h => `<th colspan="${colsH(h)}" class="sx-g">H = ${h}</th>`).join('') + '</tr>';
+    const head2 = hs.length ? '<tr>' + hs.map(h => multi.map(st => `<th><span class="cmp-dot" style="background:${SX_COL[st]}"></span>${SX_NAME[st]}</th>`).join('') + '<th>Persistance</th>').join('') + '</tr>' : '';
+    const oneBest = showOne ? bestOf(null, 'one_step') : null;
+    const bodyRows = res.models.map(m => {
+      let tds = '';
+      if (showOne) { const v = sxVal(res, m.id, null, 'one_step', scope, mt); tds += `<td class="${v != null && v === oneBest ? 'sx-best' : ''}">${fm(v)}</td>`; }
+      hs.forEach(h => {
+        const cell = res.rows[m.id].by_h[String(h)];
+        multi.forEach(st => {
+          const v = sxVal(res, m.id, h, st, scope, mt);
+          tds += `<td class="${v != null && v === bestOf(h, st) ? 'sx-best' : ''}" ${cell && cell.error ? `title="${esc(cell.error)}"` : ''}>${fm(v)}</td>`;
+        });
+        tds += `<td class="sx-ref">${fm(sxVal(res, m.id, h, 'naive', scope, mt))}</td>`;
+      });
+      return `<tr><td><b>${esc(m.name)}</b></td>${tds}</tr>`;
+    }).join('');
+    const errs = [];
+    res.models.forEach(m => hs.forEach(h => { const c = res.rows[m.id].by_h[String(h)]; if (c && c.error) errs.push(`${m.name} · H = ${h} : ${c.error}`); }));
+
+    /* --- synthèse par horizon --- */
+    const lines = hs.map(h => {
+      let best = null;
+      mids.forEach(mid => multi.forEach(st => { const v = sxVal(res, mid, h, st, scope, mt); if (better(v, best ? best.v : null)) best = { mid, st, v }; }));
+      if (!best) return `<li><b>H = ${h}</b> : aucun résultat.</li>`;
+      const nm = res.models.find(m => m.id === best.mid).name;
+      const p = mids.map(mid => sxVal(res, mid, h, 'naive', scope, mt)).find(v => v != null);
+      const vs = p == null ? '' : (better(best.v, p) ? ` — meilleur que la persistance (${fm(p)})` : ` — <span style="color:#b45309">ne bat pas la persistance (${fm(p)})</span>`);
+      return `<li><b>H = ${h}</b> : <b>${esc(nm)}</b> · ${SX_NAME[best.st].toLowerCase()} — ${SX_METRIC[mt]} ${fm(best.v)}${vs}</li>`;
+    });
+
+    $('#sx-body').innerHTML = `
+      <div style="overflow-x:auto"><table class="ms-table"><thead>${head1}${head2}</thead><tbody>${bodyRows}</tbody></table></div>
+      <p class="ms-note" style="margin-top:.3rem">Vert : meilleure valeur de la colonne. ${mt === 'r2' ? 'R² : plus grand = meilleur.' : mt === 'ev' ? 'EV : plus grand = meilleur (1 = variance parfaitement expliquée).' : 'Plus petit = meilleur.'}
+        One-step : évalué sur toutes les lignes du test avec l'historique réel. Récursif et one-shot : mêmes origines de prévision pour tous les modèles.
+        Persistance : répète la dernière valeur observée.</p>
+      ${errs.length ? `<p class="fp-warn" style="margin:.6rem 0;padding:.5rem .8rem;border-radius:10px;background:rgba(245,158,11,.12);color:#b45309;font-size:.82rem">${errs.map(esc).join('<br>')}</p>` : ''}
+      ${lines.length ? `<h3 style="margin:1.3rem 0 .3rem;font-size:1rem">Meilleure combinaison modèle · stratégie par horizon</h3><ul style="margin:.2rem 0 0;padding-left:1.2rem;font-size:.86rem;line-height:1.7">${lines.join('')}</ul>` : ''}
+      <h3 style="margin:1.5rem 0 .3rem;font-size:1rem">${hs.length ? 'Modèles × stratégies' : 'Modèles — one-step'}</h3>
+      ${hs.length ? `<div class="sx-row" id="sx-tabs" style="margin:.2rem 0 .4rem">${hs.map(h => `<button type="button" class="sx-chip ${h === sxTab ? 'on' : ''}" data-h="${h}">H = ${h}</button>`).join('')}</div>` : ''}
+      <div id="sx-chart-bars" style="height:340px"></div>
+      ${hs.length > 1 ? `<h3 style="margin:1.5rem 0 .3rem;font-size:1rem">Erreur selon l'horizon</h3><div id="sx-chart-lines" style="height:360px"></div>` : ''}`;
+    $$('#sx-tabs button').forEach(b => b.addEventListener('click', () => { sxTab = +b.dataset.h; drawSx(); }));
+
+    /* --- graphique 1 : barres groupées pour l'horizon choisi --- */
+    const names = res.models.map(m => m.name);
+    const traces = [];
+    if (showOne) traces.push({ type: 'bar', name: 'One-step (h = 1)', x: names, y: mids.map(m => sxVal(res, m, null, 'one_step', scope, mt)), marker: { color: SX_COL.one_step } });
+    if (sxTab != null) {
+      multi.forEach(st => traces.push({ type: 'bar', name: SX_NAME[st], x: names, y: mids.map(m => sxVal(res, m, sxTab, st, scope, mt)), marker: { color: SX_COL[st] } }));
+      traces.push({ type: 'bar', name: 'Persistance', x: names, y: mids.map(m => sxVal(res, m, sxTab, 'naive', scope, mt)), marker: { color: SX_COL.naive } });
+    }
+    Plotly.newPlot('sx-chart-bars', traces, Object.assign(PLOT(), { barmode: 'group',
+      title: { text: `${SX_METRIC[mt]} par modèle${sxTab != null ? ' — H = ' + sxTab : ''}`, font: { size: 14 } },
+      yaxis: { title: SX_METRIC[mt] }, xaxis: { automargin: true }, legend: { orientation: 'h', y: -0.22 } }), PCFG);
+
+    /* --- graphique 2 : métrique en fonction de l'horizon (une courbe par modèle et stratégie) --- */
+    if (hs.length > 1) {
+      const lt = [];
+      res.models.forEach((m, i) => multi.forEach(st => lt.push({ type: 'scatter', mode: 'lines+markers', name: `${m.name} · ${SX_NAME[st]}`,
+        x: hs.map(h => 'H = ' + h), y: hs.map(h => sxVal(res, m.id, h, st, scope, mt)),
+        line: { color: SX_PALETTE[i % SX_PALETTE.length], width: 2, dash: st === 'recursive' ? 'dash' : 'solid' }, marker: { size: 6 } })));
+      Plotly.newPlot('sx-chart-lines', lt, Object.assign(PLOT(), {
+        title: { text: `${SX_METRIC[mt]} selon l'horizon (pointillé : récursif · plein : one-shot)`, font: { size: 14 } },
+        yaxis: { title: SX_METRIC[mt] }, xaxis: { automargin: true }, legend: { orientation: 'h', y: -0.3 } }), PCFG);
+    }
+  }
+
+  /* ---------- comparaison des 4 algorithmes : synthèse + onglets ---------- */
+  const AN_IDS = ['iforest', 'ocsvm', 'lof', 'ee'];
+  let cmpTab = 'summary';
+
+  function renderAnomSummary() {
+    const box = $('#cmp-summary');
+    const S = AN_IDS.map(k => ({ k, g: MP.groups[k], r: MP.groups[k] && MP.groups[k].saved })).filter(x => x.g);
+    const done = S.filter(x => x.r), missing = S.filter(x => !x.r);
+    const warn = missing.length ? `<div class="cmp-empty" style="margin-bottom:1rem"><b>${done.length ? 'Certains algorithmes ne sont pas encore calculés.' : 'Aucun algorithme n\'est encore calculé.'}</b><br>
+        Lancez la détection de chaque algorithme dans son propre onglet de la barre latérale :<br>
+        ${missing.map(x => `<button class="btn btn-primary" style="margin:.3rem .3rem 0 0" data-go="${x.k}">Aller à « ${esc(x.g.title)} »</button>`).join('')}</div>` : '';
+    if (!done.length) {
+      box.innerHTML = warn;
+    } else {
+      const rows = done.map(x => ({ x, m: x.r.results[0], q: finalQ(x.r, x.r.results[0]) }));
+      const bestQ = Math.max(...rows.map(o => o.q.quality ?? -1e9));
+      box.innerHTML = `${warn}
+        <h3 class="ms-h3">Synthèse des algorithmes calculés</h3>
+        <div style="overflow-x:auto"><table class="ms-table">
+          <thead><tr><th>Algorithme</th><th>Famille</th><th>Anomalies</th><th>Taux (%)</th><th>Contamination retenue</th><th>Score anomalie moyen</th><th>Qualité</th><th>Séparation</th><th>Stabilité</th><th>Durée</th></tr></thead>
+          <tbody>${rows.map(({ x, m, q }) => `<tr>
+            <td><span class="cmp-dot" style="background:${AN_COL[x.k]}"></span><b>${esc(m.name)}</b></td><td>${esc(AN_FAM[x.k])}</td>
+            <td><b style="color:#ef4444">${m.n_anomalies.toLocaleString('fr-FR')}</b></td><td>${m.anomaly_pct} %</td>
+            <td>${m.chosen_contamination != null ? (m.chosen_contamination * 100).toFixed(1) + ' %' : '—'}</td>
+            <td>${m.mean_anomaly_score} / 100</td>
+            <td class="${q.quality === bestQ ? 'sx-best' : ''}">${fq(q.quality)}</td><td>${fq(q.separation)}</td><td>${fq(q.stability)}</td><td>${m.seconds} s</td></tr>`).join('')}</tbody>
+        </table></div>
+        <p class="ms-note" style="margin-top:.3rem">Vert : meilleure qualité non supervisée. Chaque algorithme choisit lui-même sa contamination : les taux ne sont donc pas directement comparables ; pour comparer les modèles à taux égal, voir « Consensus » et « Évaluation ».</p>
+        <div class="ms-charts" style="margin-top:1rem"><div class="ms-chart" id="cmp-chart-pct"></div><div class="ms-chart" id="cmp-chart-q"></div></div>`;
+      const names = rows.map(o => o.m.name);
+      Plotly.newPlot('cmp-chart-pct', [{ type: 'bar', x: names, y: rows.map(o => o.m.anomaly_pct), marker: { color: rows.map(o => AN_COL[o.x.k]) },
+        hovertemplate: '%{x}<br>%{y} % d\'anomalies<extra></extra>' }],
+        Object.assign(PLOT(), { title: { text: "Taux d'anomalies détectées (%)", font: { size: 14 } }, yaxis: { rangemode: 'tozero' }, showlegend: false }), PCFG);
+      const g = (k, name, color) => ({ type: 'bar', name, x: names, y: rows.map(o => o.q[k]), marker: { color } });
+      Plotly.newPlot('cmp-chart-q', [g('quality', 'Qualité', '#14b8a6'), g('separation', 'Séparation', '#2563eb'), g('stability', 'Stabilité', '#f59e0b')],
+        Object.assign(PLOT(), { barmode: 'group', title: { text: 'Qualité · séparation · stabilité', font: { size: 14 } }, yaxis: { rangemode: 'tozero' }, legend: { orientation: 'h', y: -0.2 } }), PCFG);
+    }
+    box.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', '#' + b.dataset.go); show(b.dataset.go); }));
+  }
+
+  function setCmpTab(t) {
+    cmpTab = t;
+    $$('#cmpTabs .cmp-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    $('#cmp-summary').style.display = t === 'summary' ? '' : 'none';
+    $('#panel-consensus').style.display = t === 'consensus' ? '' : 'none';
+    $('#panel-anomeval').style.display = t === 'eval' ? '' : 'none';
+    if (t === 'summary') renderAnomSummary();
+    else if (t === 'consensus') buildConsensus();
+    else buildAnomEval();
+    const pane = t === 'summary' ? '#cmp-summary' : t === 'consensus' ? '#panel-consensus' : '#panel-anomeval';
+    $$(pane + ' .js-plotly-plot').forEach(el => { if (el.data) Plotly.Plots.resize(el); });
+  }
+  $$('#cmpTabs .cmp-tab').forEach(b => b.addEventListener('click', () => setCmpTab(b.dataset.tab)));
+
+  /* ---------- sidebar : un panneau à la fois ---------- */
+  function show(gid) {
+    if (isAnomaly && (gid === 'consensus' || gid === 'anomeval' || gid === 'compare')) {   // anciens liens -> page Comparaison
+      cmpTab = gid === 'consensus' ? 'consensus' : gid === 'anomeval' ? 'eval' : 'summary'; gid = 'anomcmp';
+    }
+    if (gid !== 'compare' && gid !== 'stratcmp' && gid !== 'anomcmp' && !MP.groups[gid]) gid = Object.keys(MP.groups)[0];
+    $$('#msNav .eda-nav-item').forEach(a => a.classList.toggle('active', a.dataset.panel === gid));
+    $$('.ms-panel').forEach(p => p.classList.toggle('active', p.dataset.g === gid));
+
+    if (gid === 'anomcmp') {
+      $('#msTitle').textContent = 'Comparaison des 4 algorithmes (IF · OCSVM · LOF · EE)';
+      setCmpTab(cmpTab);
+      return;
+    }
+    if (gid === 'stratcmp') {
+      $('#msTitle').textContent = 'Comparaison des stratégies — one-step · récursif · one-shot';
+      buildStratCompare();
+      if (sxRes) ['sx-chart-bars', 'sx-chart-lines'].forEach(id => { const el = document.getElementById(id); if (el && el.data) Plotly.Plots.resize(el); });
+      return;
+    }
+    if (gid === 'compare') {
+      $('#msTitle').textContent = isAnomaly ? 'Comparaison des familles de détection' : 'Comparaison — individuels vs ensemble';
+      renderCompare();                              // recalculée à chaque affichage : toujours à jour après un nouvel entraînement
+      return;
+    }
+    $('#msTitle').textContent = MP.groups[gid].title + (isAnomaly ? " — Détection d'Anomalies" : ' — Forecasting');
+    const saved = MP.groups[gid].saved;
+    if (saved && !rendered[gid]) {                 // rendu au premier affichage : Plotly a besoin d'un panneau visible
+      $('#msg-' + gid).textContent = 'Derniers résultats enregistrés affichés ci-dessous.';
+      if (isAnomaly) renderAnomaly(gid, saved, false);
+      else render(gid, saved);
+    } else if (rendered[gid]) {
+      if (isAnomaly) {
+        $$('#panel-' + gid + ' .js-plotly-plot').forEach(el => { if (el.data) Plotly.Plots.resize(el); });
+      } else if (drawnViz[gid]) {
+        ['bars-', 'det-'].forEach(p => { const el = document.getElementById(p + gid); if (el) Plotly.Plots.resize(el); });
+      }
+    }
+  }
+  Object.keys(MP.groups).forEach(buildPanel);
+  $$('#msNav .eda-nav-item').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault(); history.replaceState(null, '', '#' + a.dataset.panel); show(a.dataset.panel);
+  }));
+  show(location.hash.slice(1));
+})();
+</script>
+{% endif %}
+{% include 'components/fx.html' %}
+</body>
+</html>

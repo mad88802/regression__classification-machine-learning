@@ -1,0 +1,63 @@
+{# Pipeline stepper — expects: active_dataset, active_pipeline_phase, compact_nav #}
+{% set steps = [
+  ('eda',                 '01', 'EDA',                url_for('view_case_detail', dataset_name=active_dataset, case_name='descriptive'),
+     '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  ('preprocessing',       '02', 'Preprocessing',      url_for('view_phase_detail', dataset_name=active_dataset, phase_name='preprocessing'),
+     '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+  ('forecast_prep',       '03', 'Forecasting Prep',   url_for('view_phase_detail', dataset_name=active_dataset, phase_name='forecast_prep'),
+     '<path d="M3 17l5-5 4 4 8-9"/><path d="M3 21h18"/><path d="M15 4h5v5"/>'),
+  ('split',               '04', 'Train / Test Split', url_for('view_phase_detail', dataset_name=active_dataset, phase_name='split'),
+     '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>'),
+  ('model',               '05', 'Model Selection',    url_for('view_phase_detail', dataset_name=active_dataset, phase_name='model'),
+     '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>'),
+] %}
+{# Dataset non temporel : on retire l'étape Forecasting Prep et on renumérote #}
+{% if not has_forecast_step(active_dataset) %}
+  {% set ns = namespace(l=[]) %}
+  {% for st in steps if st[0] != 'forecast_prep' %}
+    {% set ns.l = ns.l + [(st[0], '%02d'|format(loop.index), st[2], st[3], st[4])] %}
+  {% endfor %}
+  {% set steps = ns.l %}
+{% endif %}
+{# Titres affichés au survol de chaque étape (liens directs vers les panneaux de l'étape) #}
+{% set eda_items = [('descriptive','Overview'),('noise','Noise'),('outliers','Outliers'),('distribution','Distributions'),('feature-importance','Feature importance'),('quality','Data quality')] %}
+{% set pp_items = [('overview','Aperçu'),('dups','Doublons'),('useless','Colonnes inutiles'),('missing','Valeurs manquantes'),('outliers','Outliers'),('noise','Bruit'),('encoding','Encodage'),('scaling','Feature Scaling'),('balance','Déséquilibre des classes')] %}
+{% set fp_items = [('type','Type de prévision'),('windows','Fenêtres et stratégies'),('generate','Aperçu et génération xlsx')] %}
+{% set sp_items = [('xy','Identifier X et y'),('strategy','Choisir la stratégie de découpage'),('ratio','Choisir le ratio du split'),('preview','Aperçu du découpage et enregistrer le split')] %}
+{% set md_items = [('classification','Classification'),('regression','Régression')] %}
+<div class="cycle-pipeline-wrapper {% if compact_nav %}compact{% endif %}">
+  <nav class="pipeline-stepper" aria-label="Étapes du pipeline ML">
+    {% for key, num, label, href, icon in steps %}
+      <div class="pstep-item" data-step="{{ key }}">
+        <a href="{{ href }}" class="pstep {% if active_pipeline_phase == key %}active{% endif %}"
+           {% if active_pipeline_phase == key %}aria-current="step"{% endif %} aria-haspopup="true">
+          <span class="pstep-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon|safe }}</svg>
+          </span>
+          <span class="pstep-index">{{ num }}</span>
+          <span class="pstep-label">{{ label }}</span>
+        </a>
+        <div class="pstep-menu" role="menu" aria-label="{{ label }}">
+          {% if key == 'eda' %}
+            {% for k, t in eda_items %}<a role="menuitem" href="{{ url_for('view_case_detail', dataset_name=active_dataset, case_name=k) }}">{{ t }}<span class="pstep-menu-arrow" aria-hidden="true">&rsaquo;</span></a>{% endfor %}
+          {% elif key == 'preprocessing' %}
+            {% for k, t in pp_items %}<a role="menuitem" href="{{ href }}#pp-{{ k }}">{{ t }}<span class="pstep-menu-arrow" aria-hidden="true">&rsaquo;</span></a>{% endfor %}
+          {% elif key == 'forecast_prep' %}
+            {% for k, t in fp_items %}<a role="menuitem" href="{{ href }}#fp-{{ k }}">{{ t }}<span class="pstep-menu-arrow" aria-hidden="true">&rsaquo;</span></a>{% endfor %}
+          {% elif key == 'split' %}
+            {% for k, t in sp_items %}<a role="menuitem" href="{{ href }}#sp-{{ k }}">{{ t }}<span class="pstep-menu-arrow" aria-hidden="true">&rsaquo;</span></a>{% endfor %}
+          {% else %}
+            {% for k, t in md_items %}<a role="menuitem" href="{{ url_for('view_model_task', dataset_name=active_dataset, task=k) }}">{{ t }}<span class="pstep-menu-arrow" aria-hidden="true">&rsaquo;</span></a>{% endfor %}
+          {% endif %}
+        </div>
+      </div>
+      {% if not loop.last %}
+        <span class="pstep-separator" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </span>
+      {% endif %}
+    {% endfor %}
+  </nav>
+</div>
